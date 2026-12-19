@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}ESPODIA RUN 3D — {{ brand.event_name }} {{ brand.event_year }}{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/runner_game.css') }}?v=1" />
+{% endblock %}
+
+{% block content %}
+<section class="page-hero" style="padding:46px 0 34px;">
+  <div class="container page-hero-inner">
+    <div>
+      <div class="section-kicker">Fun Zone · 3D Endless Runner</div>
+      <h1 class="page-title">ESPODIA RUN 3D</h1>
+      <p class="section-subtitle">Jump over rolling footballs &amp; volleyballs and duck under flying ones! Enter your name to save your high score on the live leaderboard.</p>
+    </div>
+    <div class="page-meta-badge">
+      <span class="text-accent font-num" id="rg-players-count">0</span>
+      <span>Players Ranked</span>
+    </div>
+  </div>
+</section>
+
+<section class="section" style="padding-top:34px;">
+  <div class="container">
+    <!-- Player Name & Sound Controls -->
+    <div class="rg-player-bar">
+      <div class="rg-name-group">
+        <label class="field-label" for="rg-player-name" style="white-space:nowrap;">Player Name</label>
+        <input id="rg-player-name" type="text" maxlength="36" class="input" placeholder="Enter your name to play..." autocomplete="off" />
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button type="button" class="btn btn-ghost btn-sm" id="rg-sound-btn">🔊 Sound</button>
+      </div>
+    </div>
+
+    <!-- Live High Score Counters -->
+    <div class="rg-stats-grid">
+      <div class="rg-stat-card accent">
+        <span class="rg-stat-lbl">Current Score</span>
+        <span class="rg-stat-val" id="rg-cur-score">0</span>
+      </div>
+      <div class="rg-stat-card">
+        <span class="rg-stat-lbl">Your High Score</span>
+        <span class="rg-stat-val" id="rg-player-best">0</span>
+      </div>
+      <div class="rg-stat-card gold">
+        <span class="rg-stat-lbl">Top High Score</span>
+        <span class="rg-stat-val" id="rg-top-score">0</span>
+      </div>
+      <div class="rg-stat-card">
+        <span class="rg-stat-lbl">Total All High Scores</span>
+        <span class="rg-stat-val" id="rg-total-sum">0</span>
+      </div>
+    </div>
+
+    <!-- 3D Runner Stage -->
+    <div class="rg-stage-shell">
+      <canvas id="rg-canvas" width="1120" height="490"></canvas>
+      <div class="rg-overlay" id="rg-overlay">
+        <h2 class="rg-overlay-title" id="rg-overlay-title">ESPODIA RUN 3D</h2>
+        <p class="rg-overlay-sub" id="rg-overlay-sub">Enter your name above, then press Start or Space to race! Jump over ground balls and duck under flying ones.</p>
+        <button type="button" class="btn btn-primary" id="rg-start-btn">Start Run</button>
+      </div>
+    </div>
+
+    <!-- Touch / Click Controls -->
+    <div class="rg-touch-controls">
+      <button type="button" class="rg-ctrl-btn" id="rg-jump-btn">▲ Jump (Space / ↑)</button>
+      <button type="button" class="rg-ctrl-btn" id="rg-duck-btn">▼ Duck / Slide (↓)</button>
+    </div>
+    <p class="rg-controls-hint">Desktop: <strong>Space / ↑ / W</strong> to jump · <strong>↓ / S</strong> to duck · Mobile: tap buttons or swipe down</p>
+
+    <!-- Leaderboard -->
+    <div class="rg-lb-card">
+      <div class="section-header" style="margin-bottom:20px;">
+        <div>
+          <div class="section-kicker">Top Runners</div>
+          <h2 class="section-title">Runner Leaderboard</h2>
+        </div>
+      </div>
+      <div class="table-shell" id="rg-leaderboard-body">
+        <div class="empty-state" style="border:0;padding:38px 20px;">
+          <p class="empty-desc">No scores recorded yet.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/runner_game.js') }}?v=1"></script>
+{% endblock %}

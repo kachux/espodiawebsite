@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% block title %}{{ brand.event_name }} {{ brand.event_year }} — {{ brand.event_label }}{% endblock %}
+
+{% block content %}
+<!-- HERO SECTION -->
+<section class="hero">
+  <div class="hero-bg" aria-hidden="true">
+    <div class="hero-grid"></div>
+    <div class="hero-glow"></div>
+    <div class="hero-glow-secondary"></div>
+    <!-- Speed-bar watermark echoing the official ESPODIA runner logo -->
+    <div class="hero-speed-watermark">
+      <span class="b1"></span>
+      <span class="b2"></span>
+      <span class="b3"></span>
+    </div>
+    <!-- Abstract athletic track lanes SVG -->
+    <svg class="hero-track-lines" viewBox="0 0 800 800" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <g stroke="#464445" stroke-opacity="0.55" stroke-width="1.5">
+        <path d="M-80 680 L640 -40"/>
+        <path d="M-20 740 L700 20"/>
+        <path d="M40 800 L760 80"/>
+        <path d="M120 840 L840 120"/>
+      </g>
+      <g stroke="#F02734" stroke-width="2.5">
+        <path d="M160 800 L820 140" stroke-opacity="0.85"/>
+        <path d="M220 820 L860 180" stroke-opacity="0.4"/>
+      </g>
+      <circle cx="590" cy="240" r="190" stroke="#464445" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="10 10"/>
+      <circle cx="590" cy="240" r="120" stroke="#F02734" stroke-opacity="0.28" stroke-width="1.5"/>
+    </svg>
+    <div class="hero-watermark">2K26</div>
+  </div>
+
+  <div class="container">
+    <div class="hero-content">
+      <div class="hero-eyebrow">
+        <span class="speed-bars" aria-hidden="true">
+          <span class="speed-bar-row r1"><span class="speed-bar-dot"></span><span class="speed-bar-line"></span></span>
+          <span class="speed-bar-row r2"><span class="speed-bar-dot"></span><span class="speed-bar-line"></span></span>
+          <span class="speed-bar-row r3"><span class="speed-bar-dot"></span><span class="speed-bar-line"></span></span>
+        </span>
+        <span>{{ brand.event_label }} · {{ brand.event_venue or "MIC Darul Irshad Academy" }}</span>
+      </div>
+
+      <div class="hero-logo-banner">
+        <img
+          src="{{ url_for('static', filename='img/espodia-logo-dark.png') }}"
+          alt="{{ brand.event_name }} Sports Meet 2026 — MIC Darul Irshad Academy"
+          class="hero-logo-img"
+        />
+      </div>
+
+      <h1 class="hero-title sr-only">
+        <span class="line-main">{{ brand.event_name }}</span>
+        <span class="line-year">{{ brand.event_year }}</span>
+      </h1>
+
+      <div class="hero-meta-row" style="margin-top:8px;">
+        <span class="hero-divider" aria-hidden="true"></span>
+        <p class="hero-tagline">"{{ brand.event_tagline }}"</p>
+      </div>
+
+      <p class="hero-desc">{{ brand.event_description }}</p>
+
+      <div class="hero-actions">
+        <a href="{{ url_for('results_page') }}" class="btn btn-primary">
+          Explore Results
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+          </svg>
+        </a>
+        <a href="{{ url_for('leaderboard_page') }}" class="btn btn-secondary">
+          View Leaderboard
+        </a>
+      </div>
+    </div>
+
+    <div class="hero-stats-strip" id="home-stats">
+      <div class="hero-stat">
+        <div class="hero-stat-value" data-count-to="{{ stats.total_published_results }}" id="stat-published">{{ stats.total_published_results }}</div>
+        <div class="hero-stat-label">Published Results</div>
+      </div>
+      <div class="hero-stat">
+        <div class="hero-stat-value" data-count-to="{{ stats.total_teams }}" id="stat-teams">{{ stats.total_teams }}</div>
+        <div class="hero-stat-label">Teams Competing</div>
+      </div>
+      <div class="hero-stat">
+        <div class="hero-stat-value" data-count-to="{{ stats.total_candidates }}" id="stat-candidates">{{ stats.total_candidates }}</div>
+        <div class="hero-stat-label">Registered Candidates</div>
+      </div>
+      <div class="hero-stat">
+        <div class="hero-stat-value" data-count-to="{{ stats.total_programmes }}" id="stat-programmes">{{ stats.total_programmes }}</div>
+        <div class="hero-stat-label">Programmes</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- LIVE RESULTS WALL SECTION -->
+<section class="section reveal" id="live-wall-section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <div class="section-kicker">Real-Time Championship Feed</div>
+        <h2 class="section-title">Live Results Wall</h2>
+        <p class="section-subtitle">Latest 10 official results published by championship administrators.</p>
+      </div>
+      <a href="{{ url_for('live_wall_page') }}" class="btn btn-ghost btn-sm">Open Full Live Wall</a>
+    </div>
+
+    <div id="home-live-wall">
+      {% if result_groups %}
+      <div class="results-grid">
+        {% for group in result_groups %}
+        <article class="result-card">
+          <div class="result-card-head">
+            <div>
+              <h3 class="result-prog-name">{{ group.programme_name }}</h3>
+              <div class="result-prog-meta">
+                <span class="tag tag-accent">{{ group.category_name }}</span>
+                {% if group.schedule_display %}
+                <span class="tag">{{ group.schedule_display }}</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+          <div class="podium-list">
+            {% for entry in group.entries %}
+            <div class="podium-row {% if entry.position <= 3 %}pos-{{ entry.position }}{% endif %}">
+              <span class="pos-badge {% if entry.position <= 3 %}pos-{{ entry.position }}{% endif %}">{{ entry.position_label }}</span>
+              <div>
+                <div class="podium-person-name">{{ entry.team_name if entry.is_team_entry else entry.candidate_name }}</div>
+                <div class="podium-person-team">{% if entry.is_team_entry %}{{ group.category_name }} · Team Entry{% else %}{{ entry.team_name }} · {{ entry.candidate_reg_no }}{% endif %}</div>
+              </div>
+              <div class="podium-pts">{{ entry.points }}<small>PTS</small></div>
+            </div>
+            {% endfor %}
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+          </svg>
+        </div>
+        <h3 class="empty-title">WAITING FOR THE FIRST RESULT.</h3>
+        <p class="empty-desc">RESULTS WILL APPEAR HERE as soon as administrators publish official outcomes.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<!-- THE CHAMPIONSHIP TABLE SECTION -->
+<section class="section section-alt reveal" id="leaderboard-section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <div class="section-kicker">Official Standings</div>
+        <h2 class="section-title">The Championship Table</h2>
+        <p class="section-subtitle">Automatically calculated from published results with Gold, Silver, and Bronze tie-breaking.</p>
+      </div>
+      <a href="{{ url_for('leaderboard_page') }}" class="btn btn-ghost btn-sm">Full Leaderboard</a>
+    </div>
+
+    <div id="home-leaderboard">
+      {% if leaderboard %}
+      <div class="table-shell">
+        <div class="table-scroll">
+          <table class="standings-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Team Name</th>
+                <th class="num">Gold</th>
+                <th class="num">Silver</th>
+                <th class="num">Bronze</th>
+                <th class="pts">Total Points</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in leaderboard %}
+              <tr class="{% if row.rank <= 3 %}rank-{{ row.rank }}{% endif %}">
+                <td><span class="rank-pill">{{ row.rank }}</span></td>
+                <td>
+                  <div class="team-cell">
+                    <div class="team-monogram">{{ row.team_short_code or row.team_name[:2]|upper }}</div>
+                    <div>
+                      <div class="team-name-main">{{ row.team_name }}</div>
+                      <div class="team-meta-sub">{{ row.total_results }} result(s)</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="num"><span class="medal-count gold">{{ row.gold }}</span></td>
+                <td class="num"><span class="medal-count silver">{{ row.silver }}</span></td>
+                <td class="num"><span class="medal-count bronze">{{ row.bronze }}</span></td>
+                <td class="pts"><span class="points-total">{{ row.total_points }}</span></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="tiebreak-note">Tie-breaking order: Total Points → Gold Medals → Silver Medals → Bronze Medals</div>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+            <path d="M4 22h16"/>
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+          </svg>
+        </div>
+        <h3 class="empty-title">THE RACE HASN'T STARTED YET.</h3>
+        <p class="empty-desc">Team standings will calculate automatically as soon as official results are published.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<!-- TOP PERFORMERS SECTION -->
+<section class="section reveal" id="toppers-section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <div class="section-kicker">Individual Excellence</div>
+        <h2 class="section-title">Espodia Top Performers</h2>
+        <p class="section-subtitle">Leading athletes ranked by total points earned across published championship events.</p>
+      </div>
+      <a href="{{ url_for('candidates_page') }}" class="btn btn-ghost btn-sm">Browse Candidates</a>
+    </div>
+
+    <div id="home-toppers">
+      {% if top_performers %}
+      <div class="toppers-grid">
+        {% for item in top_performers %}
+        <article class="topper-card {% if item.rank <= 3 %}rank-{{ item.rank }}{% endif %}">
+          <div class="topper-head">
+            <span class="topper-rank">RANK #{{ item.rank }}</span>
+            <div class="topper-pts">{{ item.total_points }}<span>POINTS</span></div>
+          </div>
+          <div>
+            <h3 class="topper-name">{{ item.candidate_name }}</h3>
+            <div class="topper-team">{{ item.team_name }} · {{ item.candidate_reg_no }}</div>
+          </div>
+          <div class="topper-ach">{{ item.achievements }}</div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+        </div>
+        <h3 class="empty-title">TOP PERFORMERS WILL APPEAR HERE.</h3>
+        <p class="empty-desc">Highest-scoring athletes are ranked automatically from published championship results.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/public.js') }}?v=7"></script>
+{% endblock %}

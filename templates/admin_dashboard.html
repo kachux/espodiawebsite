@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token }}" />
+  <title>Admin Dashboard — {{ brand.event_name }} {{ brand.event_year }}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}?v=2" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v=7" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}?v=7" />
+</head>
+<body class="admin-body">
+  <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="admin-sidebar" aria-label="Admin Navigation">
+      <div class="sidebar-brand">
+        <img
+          src="{{ url_for('static', filename='img/espodia-logo-dark.png') }}"
+          alt="{{ brand.event_name }} Sports Meet 2026"
+          class="sidebar-logo-img"
+        />
+        <div class="sidebar-brand-sub">Admin Console</div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="sidebar-section-label">Championship</div>
+        <button type="button" class="sidebar-link active" data-tab="overview">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          Overview
+        </button>
+        <button type="button" class="sidebar-link" data-tab="candidates">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Manage Candidates
+        </button>
+        <button type="button" class="sidebar-link" data-tab="teams">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Manage Teams
+        </button>
+        <button type="button" class="sidebar-link" data-tab="programmes">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          Manage Programmes
+        </button>
+        <button type="button" class="sidebar-link" data-tab="results">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+          Manage Results
+        </button>
+
+        <div class="sidebar-section-label">Broadcast</div>
+        <button type="button" class="sidebar-link" data-tab="leaderboard">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+          Leaderboard
+        </button>
+        <button type="button" class="sidebar-link" data-tab="live-wall">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Live Wall
+        </button>
+        <button type="button" class="sidebar-link" data-tab="gallery">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          Gallery
+        </button>
+
+        <div class="sidebar-section-label">System</div>
+        <button type="button" class="sidebar-link" data-tab="settings">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings
+        </button>
+        <button type="button" class="sidebar-link" data-tab="password">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          Change Password
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <a href="{{ url_for('home_page') }}" target="_blank" rel="noopener" class="sidebar-link">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          View Public Site
+        </a>
+        <button type="button" class="sidebar-link logout" id="logout-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          Logout
+        </button>
+      </div>
+    </aside>
+
+    <div class="admin-main">
+      <header class="admin-topbar">
+        <div class="admin-topbar-left">
+          <button type="button" class="admin-menu-btn" id="admin-menu-btn" aria-label="Open menu">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <h1 class="admin-view-title" id="admin-view-title">Overview</h1>
+        </div>
+        <div class="toolbar">
+          <span class="tag tag-accent"><span class="live-dot"></span> Admin Active</span>
+        </div>
+      </header>
+
+      <div class="admin-content">
+        <!-- OVERVIEW PANEL -->
+        <section class="admin-panel active" id="panel-overview">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Total Candidates</div>
+              <div class="kpi-value" id="kpi-candidates">0</div>
+              <div class="kpi-sub">Registered athletes</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Total Teams</div>
+              <div class="kpi-value" id="kpi-teams">0</div>
+              <div class="kpi-sub">Competing squads</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Total Programmes</div>
+              <div class="kpi-value" id="kpi-programmes">0</div>
+              <div class="kpi-sub">Scheduled events</div>
+            </div>
+            <div class="kpi-card highlight">
+              <div class="kpi-label">Published Results</div>
+              <div class="kpi-value" id="kpi-published">0</div>
+              <div class="kpi-sub" id="kpi-draft-sub">0 draft result(s)</div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h2 class="panel-card-title">Quick Actions</h2>
+            </div>
+            <div class="panel-card-body">
+              <div class="quick-actions-grid">
+                <button type="button" class="quick-action" data-goto="teams">
+                  <strong>+ Add Team</strong>
+                  <span>Create a competing squad first</span>
+                </button>
+                <button type="button" class="quick-action" data-goto="programmes">
+                  <strong>+ Add Programme</strong>
+                  <span>Set up events &amp; categories</span>
+                </button>
+                <button type="button" class="quick-action" data-goto="candidates">
+                  <strong>+ Add Candidate</strong>
+                  <span>Register athletes with unique IDs</span>
+                </button>
+                <button type="button" class="quick-action" data-goto="results">
+                  <strong>+ Publish Result</strong>
+                  <span>Update wall, table &amp; toppers</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h2 class="panel-card-title">Recent Results Activity</h2>
+              <button type="button" class="btn btn-ghost btn-sm" data-goto="results">Manage All Results</button>
+            </div>
+            <div class="table-scroll" id="overview-recent-results"></div>
+          </div>
+        </section>
+
+        <!-- CANDIDATES PANEL -->
+        <section class="admin-panel" id="panel-candidates">
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <div class="toolbar">
+                <input type="search" class="input" id="adm-cand-search" placeholder="Search name, reg no, team..." />
+                <select class="select" id="adm-cand-team-filter"><option value="">All Teams</option></select>
+                <select class="select" id="adm-cand-cat-filter"><option value="">All Categories</option></select>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="add-candidate-btn">+ Add Candidate</button>
+            </div>
+            <div class="table-scroll" id="adm-candidates-table"></div>
+          </div>
+        </section>
+
+        <!-- TEAMS PANEL -->
+        <section class="admin-panel" id="panel-teams">
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h2 class="panel-card-title">Teams Directory &amp; Standings</h2>
+              <button type="button" class="btn btn-primary btn-sm" id="add-team-btn">+ Add Team</button>
+            </div>
+            <div class="table-scroll" id="adm-teams-table"></div>
+          </div>
+        </section>
+
+        <!-- PROGRAMMES PANEL -->
+        <section class="admin-panel" id="panel-programmes">
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <div class="toolbar">
+                <input type="search" class="input" id="adm-prog-search" placeholder="Search programmes..." />
+                <select class="select" id="adm-prog-cat-filter"><option value="">All Categories</option></select>
+              </div>
+              <div class="toolbar">
+                <button type="button" class="btn btn-ghost btn-sm" data-goto="settings">Scoring &amp; Categories</button>
+                <button type="button" class="btn btn-primary btn-sm" id="add-programme-btn">+ Add Programme</button>
+              </div>
+            </div>
+            <div class="table-scroll" id="adm-programmes-table"></div>
+          </div>
+        </section>
+
+        <!-- RESULTS PANEL -->
+        <section class="admin-panel" id="panel-results">
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <div class="toolbar">
+                <input type="search" class="input" id="adm-res-search" placeholder="Search results..." />
+                <select class="select" id="adm-res-prog-filter"><option value="">All Programmes</option></select>
+                <select class="select" id="adm-res-team-filter"><option value="">All Teams</option></select>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="add-result-btn">+ Add Result</button>
+            </div>
+            <div class="table-scroll" id="adm-results-table"></div>
+          </div>
+        </section>
+
+        <!-- LEADERBOARD PANEL -->
+        <section class="admin-panel" id="panel-leaderboard">
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h2 class="panel-card-title">The Championship Table (Live Preview)</h2>
+              <button type="button" class="btn btn-ghost btn-sm" id="refresh-lb-btn">Refresh</button>
+            </div>
+            <div class="panel-card-body" id="adm-leaderboard-view"></div>
+          </div>
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h2 class="panel-card-title">Espodia Top Performers</h2>
+            </div>
+            <div class="panel-card-body" id="adm-toppers-view"></div>
+          </div>
+        </section>
+
+        <!-- LIVE WALL PANEL -->
+        <section class="admin-panel" id="panel-live-wall">
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h2 class="panel-card-title">Published Live Wall (Latest 10)</h2>
+              <button type="button" class="btn btn-primary btn-sm" id="live-add-result-btn">+ Add Result</button>
+            </div>
+            <div class="panel-card-body" id="adm-live-wall-preview"></div>
+          </div>
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h2 class="panel-card-title">Publish / Unpublish Control</h2>
+            </div>
+            <div class="table-scroll" id="adm-live-manage-table"></div>
+          </div>
+        </section>
+
+        <!-- GALLERY PANEL -->
+        <section class="admin-panel" id="panel-gallery">
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h2 class="panel-card-title">Upload Gallery Photos</h2>
+              <span class="tag tag-accent">Latest 5 auto-show on Live Wall</span>
+            </div>
+            <div class="panel-card-body">
+              <form id="gallery-upload-form" class="form-grid" enctype="multipart/form-data">
+                <div class="field full">
+                  <label class="upload-dropzone" for="gallery-files-input" id="gallery-dropzone">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                      <polyline points="17 8 12 3 7 8"/>
+                      <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                    <strong>Click to choose photos or drag &amp; drop here</strong>
+                    <span id="gallery-selected-label">PNG, JPG, JPEG, WEBP, GIF — multiple files supported</span>
+                    <input id="gallery-files-input" type="file" name="images" accept="image/png,image/jpeg,image/webp,image/gif" multiple class="sr-only" />
+                  </label>
+                </div>
+                <div class="field full">
+                  <label class="field-label" for="gallery-caption-input">Caption (optional, applied to uploaded photos)</label>
+                  <input id="gallery-caption-input" type="text" class="input" maxlength="180" placeholder="e.g., 100m Sprint Final — Main Track" />
+                </div>
+                <div class="full">
+                  <button type="submit" class="btn btn-primary" id="gallery-upload-btn">Upload Photos</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h2 class="panel-card-title">Uploaded Photos (<span id="gallery-count-num">0</span>)</h2>
+              <a href="{{ url_for('gallery_page') }}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Open Public Gallery</a>
+            </div>
+            <div class="panel-card-body" id="adm-gallery-grid"></div>
+          </div>
+        </section>
+
+        <!-- SETTINGS & CATEGORIES PANEL -->
+        <section class="admin-panel" id="panel-settings">
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h2 class="panel-card-title">Event Branding Settings</h2>
+            </div>
+            <div class="panel-card-body">
+              <form id="settings-form" class="form-grid">
+                <div class="field">
+                  <label class="field-label" for="set-event-name">Event Name</label>
+                  <input id="set-event-name" class="input" required maxlength="40" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="set-event-year">Event Year / Edition</label>
+                  <input id="set-event-year" class="input" required maxlength="16" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="set-event-label">Event Label</label>
+                  <input id="set-event-label" class="input" maxlength="60" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="set-refresh">Live Wall Refresh (seconds)</label>
+                  <input id="set-refresh" type="number" min="5" max="120" class="input" required />
+                </div>
+                <div class="field full">
+                  <label class="field-label" for="set-tagline">Hero Tagline</label>
+                  <input id="set-tagline" class="input" maxlength="80" />
+                </div>
+                <div class="field full">
+                  <label class="field-label" for="set-desc">Hero Description</label>
+                  <input id="set-desc" class="input" maxlength="200" />
+                </div>
+                <div class="field full">
+                  <label class="field-label" for="set-venue">Venue (optional, shown in footer)</label>
+                  <input id="set-venue" class="input" maxlength="120" placeholder="e.g., Main Athletic Stadium" />
+                </div>
+                <div class="full">
+                  <button type="submit" class="btn btn-primary">Save Settings</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h2 class="panel-card-title">Programme Categories</h2>
+              <button type="button" class="btn btn-primary btn-sm" id="add-category-btn">+ Add Category</button>
+            </div>
+            <div class="table-scroll" id="adm-categories-table"></div>
+          </div>
+        </section>
+
+        <!-- CHANGE PASSWORD PANEL -->
+        <section class="admin-panel" id="panel-password">
+          <div class="panel-card" style="max-width:600px;">
+            <div class="panel-card-head">
+              <h2 class="panel-card-title">Change Admin Password</h2>
+            </div>
+            <div class="panel-card-body">
+              <p class="text-muted" style="margin-top:0;font-size:13.5px;">
+                Updating your password immediately invalidates the previous password and signs out any other active admin sessions.
+              </p>
+              <form id="change-password-form" class="form-grid" autocomplete="off">
+                <div class="field full">
+                  <label class="field-label" for="pw-current">Current Password</label>
+                  <input id="pw-current" type="password" class="input" required autocomplete="current-password" />
+                </div>
+                <div class="field full">
+                  <label class="field-label" for="pw-new">New Password</label>
+                  <input id="pw-new" type="password" class="input" required minlength="6" maxlength="128" autocomplete="new-password" />
+                </div>
+                <div class="field full">
+                  <label class="field-label" for="pw-confirm">Confirm New Password</label>
+                  <input id="pw-confirm" type="password" class="input" required minlength="6" maxlength="128" autocomplete="new-password" />
+                </div>
+                <div class="full">
+                  <button type="submit" class="btn btn-primary">Update Password</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="panel-card" style="max-width:760px;">
+            <div class="panel-card-head">
+              <h2 class="panel-card-title">Team Registration Passwords</h2>
+              <a href="{{ url_for('team_login_page') }}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Open /register</a>
+            </div>
+            <div class="table-scroll" id="adm-team-passwords-table"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic CRUD Modal -->
+  <div class="modal-backdrop" id="crud-modal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 class="modal-title" id="crud-modal-title">Edit</h2>
+        <button type="button" class="modal-close" id="crud-modal-close" aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="crud-modal-form">
+        <div class="modal-body" id="crud-modal-body"></div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost btn-sm" id="crud-modal-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="crud-modal-submit">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div class="modal-backdrop" id="confirm-modal" role="dialog" aria-modal="true">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-head">
+        <h2 class="modal-title" id="confirm-title">Confirm Delete</h2>
+        <button type="button" class="modal-close" id="confirm-close" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-message" style="margin:0;color:var(--text-secondary);font-size:14.5px;"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost btn-sm" id="confirm-cancel">Cancel</button>
+        <button type="button" class="btn btn-danger btn-sm" id="confirm-ok">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='js/common.js') }}?v=7"></script>
+  <script src="{{ url_for('static', filename='js/admin.js') }}?v=8"></script>
+</body>
+</html>

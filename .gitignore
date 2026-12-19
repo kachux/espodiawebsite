@@ -1,0 +1,9 @@
+instance/
+*.db
+*.db-shm
+*.db-wal
+.env
+static/uploads/
+__pycache__/
+*.pyc
+.pytest_cache/

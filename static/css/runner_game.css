@@ -1,0 +1,196 @@
+/* ==========================================================================
+   ESPODIA 2K26 — ESPODIA RUN (3D STADIUM ENDLESS RUNNER)
+   ========================================================================== */
+
+.rg-player-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  margin-bottom: 18px;
+}
+
+.rg-name-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 280px;
+}
+
+.rg-name-group .input {
+  max-width: 280px;
+}
+
+.rg-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.rg-stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rg-stat-card.accent {
+  border-color: var(--accent-border);
+  background: linear-gradient(150deg, rgba(240, 39, 52, 0.14), var(--bg-card) 58%);
+}
+
+.rg-stat-card.gold {
+  border-color: rgba(250, 204, 21, 0.42);
+  background: linear-gradient(150deg, rgba(250, 204, 21, 0.1), var(--bg-card) 58%);
+}
+
+.rg-stat-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.rg-stat-val {
+  font-size: clamp(24px, 2.8vw, 34px);
+  font-weight: 900;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+
+.rg-stat-card.accent .rg-stat-val {
+  color: var(--accent);
+}
+
+.rg-stat-card.gold .rg-stat-val {
+  color: var(--gold);
+}
+
+/* 3D Canvas Stage */
+.rg-stage-shell {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: #060609;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(240, 39, 52, 0.12);
+}
+
+#rg-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 7;
+  max-height: 460px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.rg-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  padding: 20px;
+  background: rgba(7, 7, 10, 0.62);
+  backdrop-filter: blur(4px);
+  transition: opacity 0.2s ease;
+}
+
+.rg-overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rg-overlay-title {
+  margin: 0;
+  font-size: clamp(28px, 4.2vw, 48px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.9);
+}
+
+.rg-overlay-sub {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+  max-width: 460px;
+}
+
+.rg-touch-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.rg-ctrl-btn {
+  padding: 15px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.12s, border-color 0.12s, transform 0.08s;
+}
+
+.rg-ctrl-btn:active,
+.rg-ctrl-btn.pressed {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  transform: scale(0.98);
+}
+
+.rg-controls-hint {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.rg-lb-card {
+  margin-top: 34px;
+}
+
+@media (max-width: 860px) {
+  .rg-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #rg-canvas {
+    aspect-ratio: 16 / 9;
+  }
+}
+
+@media (max-width: 520px) {
+  .rg-name-group {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rg-name-group .input {
+    max-width: none;
+  }
+}

@@ -1,0 +1,360 @@
+/* ==========================================================================
+   ESPODIA 2K26 — SLAP THE LEADERS (FUN ARCADE CLICKER MINI-GAME)
+   Stacked cleanly right above ESPODIA AI in the bottom-right corner
+   ========================================================================== */
+
+.slap-fab {
+  position: fixed;
+  right: 24px;
+  bottom: 96px;
+  z-index: 94;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 2px solid rgba(250, 204, 21, 0.55);
+  background: linear-gradient(145deg, #272529, #151417);
+  color: #facc15;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(250, 204, 21, 0.16);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.slap-fab:hover {
+  transform: translateY(-3px) scale(1.05);
+  border-color: #facc15;
+  box-shadow: 0 14px 34px rgba(250, 204, 21, 0.24), 0 6px 16px rgba(0, 0, 0, 0.7);
+}
+
+.slap-fab-label {
+  position: fixed;
+  right: 94px;
+  bottom: 109px;
+  z-index: 93;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: #161618;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  color: #facc15;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(8px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.slap-fab:hover + .slap-fab-label {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* Modal */
+.slap-modal {
+  max-width: 720px;
+}
+
+.slap-head-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.slap-sound-btn {
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid #3a3839;
+  background: #161618;
+  color: #e4e4e7;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.slap-sound-btn:hover {
+  border-color: #facc15;
+  color: #facc15;
+}
+
+/* Captain Selector Grid */
+.slap-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.slap-pick-card {
+  background: #121214;
+  border: 1px solid #2e2c2d;
+  border-radius: 14px;
+  overflow: hidden;
+  padding: 0;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.slap-pick-card:hover {
+  transform: translateY(-4px);
+  border-color: #f02734;
+}
+
+.slap-pick-img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+
+.slap-pick-body {
+  padding: 12px 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.slap-pick-name {
+  font-size: 17px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.15;
+}
+
+.slap-pick-team {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #f02734;
+}
+
+.slap-pick-count {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(250, 204, 21, 0.12);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  color: #facc15;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Active Arena */
+.slap-arena {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.slap-arena-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.slap-stage-btn {
+  position: relative;
+  width: min(320px, 78vw);
+  aspect-ratio: 1 / 1;
+  border-radius: 20px;
+  border: 2px solid #464445;
+  padding: 0;
+  overflow: hidden;
+  background: #0d0d0f;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.7);
+  transition: border-color 0.15s ease;
+}
+
+.slap-stage-btn:hover {
+  border-color: #f02734;
+}
+
+.slap-stage-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+  pointer-events: none;
+  transition: transform 0.1s ease;
+}
+
+.slap-stage-btn.hit-left img {
+  animation: wobbleLeft 0.28s ease;
+}
+
+.slap-stage-btn.hit-right img {
+  animation: wobbleRight 0.28s ease;
+}
+
+@keyframes wobbleLeft {
+  0% { transform: scale(1) rotate(0deg); }
+  25% { transform: scale(0.94) rotate(-8deg) translateX(-10px); }
+  60% { transform: scale(1.02) rotate(4deg) translateX(5px); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes wobbleRight {
+  0% { transform: scale(1) rotate(0deg); }
+  25% { transform: scale(0.94) rotate(8deg) translateX(10px); }
+  60% { transform: scale(1.02) rotate(-4deg) translateX(-5px); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.slap-hand-fx {
+  position: absolute;
+  font-size: 56px;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: handPop 0.36s ease-out forwards;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.75));
+  z-index: 4;
+}
+
+@keyframes handPop {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.55) rotate(-28deg); }
+  45% { opacity: 1; transform: translate(-50%, -50%) scale(1.22) rotate(12deg); }
+  100% { opacity: 0; transform: translate(-50%, -62%) scale(0.95) rotate(22deg); }
+}
+
+.slap-word-fx {
+  position: absolute;
+  pointer-events: none;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #facc15;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.95), 0 0 2px #000;
+  transform: translate(-50%, -50%);
+  animation: wordFloat 0.65s ease-out forwards;
+  z-index: 5;
+}
+
+@keyframes wordFloat {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.75); }
+  30% { opacity: 1; transform: translate(-50%, -100%) scale(1.12); }
+  100% { opacity: 0; transform: translate(-50%, -175%) scale(0.95); }
+}
+
+.slap-counter-hero {
+  text-align: center;
+}
+
+.slap-counter-num {
+  font-size: 46px;
+  font-weight: 900;
+  line-height: 1;
+  color: #facc15;
+  font-variant-numeric: tabular-nums;
+}
+
+.slap-counter-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #a8a6a7;
+  margin-top: 4px;
+}
+
+/* Live mini tally strip under arena */
+.slap-tally-strip {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.slap-tally-pill {
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid #2e2c2d;
+  background: #121214;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.slap-tally-pill:hover {
+  border-color: #464445;
+}
+
+.slap-tally-pill.active {
+  border-color: #f02734;
+  background: rgba(240, 39, 52, 0.12);
+}
+
+.slap-tally-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.slap-tally-team {
+  font-size: 10px;
+  color: #a8a6a7;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.slap-tally-count {
+  margin-top: 3px;
+  font-size: 16px;
+  font-weight: 900;
+  color: #facc15;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+  .slap-fab {
+    right: 16px;
+    bottom: 82px;
+    width: 56px;
+    height: 56px;
+    font-size: 22px;
+  }
+
+  .slap-fab-label {
+    display: none;
+  }
+
+  .slap-pick-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .slap-pick-card {
+    flex-direction: row;
+    align-items: center;
+    text-align: left;
+  }
+
+  .slap-pick-img {
+    width: 88px;
+    height: 88px;
+    flex-shrink: 0;
+  }
+
+  .slap-pick-body {
+    flex: 1;
+    padding: 10px 14px;
+  }
+}

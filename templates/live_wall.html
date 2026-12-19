@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Wall — {{ brand.event_name }} {{ brand.event_year }}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}?v=2" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/live_wall.css') }}?v=2" />
+</head>
+<body
+  data-refresh-seconds="{{ brand.live_wall_refresh_seconds|default(10) }}"
+  data-logo-url="{{ url_for('static', filename='img/espodia-logo-dark.png') }}"
+>
+  <main class="lw-stage" id="lw-stage" aria-live="polite"></main>
+
+  <div class="lw-progress-line" aria-hidden="true">
+    <div class="lw-progress-fill" id="lw-progress-fill"></div>
+  </div>
+
+  <script>
+    window.LW_INITIAL = {
+      results: {{ live_wall|tojson }},
+      result_groups: {{ result_groups|tojson }},
+      gallery: {{ gallery|tojson }},
+      leaderboard: {{ leaderboard|tojson }},
+      top_performers: {{ top_performers|tojson }}
+    };
+  </script>
+  <script src="{{ url_for('static', filename='js/common.js') }}?v=5"></script>
+  <script src="{{ url_for('static', filename='js/live_wall.js') }}?v=2"></script>
+</body>
+</html>

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}{{ brand.event_name }} {{ brand.event_year }} — {{ brand.event_label }}{% endblock %}</title>
+  <meta name="description" content="{{ brand.event_name }} {{ brand.event_year }} — {{ brand.event_label }}. {{ brand.event_description }}" />
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}?v=2" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v=7" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ai_chat.css') }}?v=1" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/slap_game.css') }}?v=1" />
+  {% block head_extra %}{% endblock %}
+</head>
+<body data-page="{{ page_id|default('') }}" data-refresh-seconds="{{ brand.live_wall_refresh_seconds|default(10) }}">
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="{{ url_for('home_page') }}" class="brand-mark" aria-label="{{ brand.event_name }} {{ brand.event_year }} Home">
+        <img
+          src="{{ url_for('static', filename='img/espodia-logo-dark.png') }}"
+          alt="{{ brand.event_name }} Sports Meet 2026 — MIC Darul Irshad Academy"
+          class="brand-logo-img"
+        />
+      </a>
+
+      <nav class="main-nav" aria-label="Main Navigation">
+        <a href="{{ url_for('home_page') }}" class="nav-link {% if page_id == 'home' %}active{% endif %}">Home</a>
+        <a href="{{ url_for('results_page') }}" class="nav-link {% if page_id == 'results' %}active{% endif %}">Results</a>
+        <a href="{{ url_for('candidates_page') }}" class="nav-link {% if page_id == 'candidates' %}active{% endif %}">Candidates</a>
+        <a href="{{ url_for('leaderboard_page') }}" class="nav-link {% if page_id == 'leaderboard' %}active{% endif %}">Leaderboard</a>
+        <a href="{{ url_for('gallery_page') }}" class="nav-link {% if page_id == 'gallery' %}active{% endif %}">Gallery</a>
+        <a href="{{ url_for('team_login_page') }}" class="nav-link">Register</a>
+        <a href="{{ url_for('runner_game_page') }}" class="nav-link {% if page_id == 'game' %}active{% endif %}">Game</a>
+        <a href="{{ url_for('live_wall_page') }}" class="nav-link {% if page_id == 'live-wall' %}active{% endif %}">
+          <span class="live-dot" aria-hidden="true"></span>
+          Live Wall
+        </a>
+      </nav>
+
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobile-drawer">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="mobile-drawer" id="mobile-drawer" aria-label="Mobile Navigation">
+    <a href="{{ url_for('home_page') }}" class="nav-link {% if page_id == 'home' %}active{% endif %}">Home</a>
+    <a href="{{ url_for('results_page') }}" class="nav-link {% if page_id == 'results' %}active{% endif %}">Results</a>
+    <a href="{{ url_for('candidates_page') }}" class="nav-link {% if page_id == 'candidates' %}active{% endif %}">Candidates</a>
+    <a href="{{ url_for('leaderboard_page') }}" class="nav-link {% if page_id == 'leaderboard' %}active{% endif %}">Leaderboard</a>
+    <a href="{{ url_for('gallery_page') }}" class="nav-link {% if page_id == 'gallery' %}active{% endif %}">Gallery</a>
+    <a href="{{ url_for('team_login_page') }}" class="nav-link">Register</a>
+    <a href="{{ url_for('runner_game_page') }}" class="nav-link {% if page_id == 'game' %}active{% endif %}">Game</a>
+    <a href="{{ url_for('live_wall_page') }}" class="nav-link {% if page_id == 'live-wall' %}active{% endif %}">
+      Live Wall <span class="live-dot" aria-hidden="true"></span>
+    </a>
+  </nav>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <div>
+          <img
+            src="{{ url_for('static', filename='img/espodia-logo-dark.png') }}"
+            alt="{{ brand.event_name }} Sports Meet 2026 — MIC Darul Irshad Academy"
+            class="footer-logo-img"
+          />
+          <div class="footer-brand-label">{{ brand.event_label }}</div>
+          <div class="footer-brand-quote">"The Spirit of Competition"</div>
+        </div>
+        <div class="footer-links" aria-label="Footer Navigation">
+          <a href="{{ url_for('home_page') }}">Home</a>
+          <a href="{{ url_for('results_page') }}">Results</a>
+          <a href="{{ url_for('candidates_page') }}">Candidates</a>
+          <a href="{{ url_for('leaderboard_page') }}">Leaderboard</a>
+          <a href="{{ url_for('gallery_page') }}">Gallery</a>
+          <a href="{{ url_for('team_login_page') }}">Register</a>
+          <a href="{{ url_for('runner_game_page') }}">Game</a>
+          <a href="{{ url_for('live_wall_page') }}">Live Wall</a>
+        </div>
+        <div>
+          <a href="{{ url_for('admin_login_page') }}" class="footer-admin-link">Admin</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>&copy; 2026 {{ brand.event_name }} {{ brand.event_year }}. All Rights Reserved.</span>
+        {% if brand.event_venue %}
+        <span>{{ brand.event_venue }}</span>
+        {% endif %}
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Slap The Leaders Mini-Game Floating Round Button & Modal -->
+  <button
+    type="button"
+    class="slap-fab"
+    id="slap-game-fab"
+    aria-label="Open Slap the Captains mini-game"
+    aria-controls="slap-game-modal"
+  >👋</button>
+  <span class="slap-fab-label" aria-hidden="true">Slap Captains</span>
+
+  <div class="modal-backdrop" id="slap-game-modal" role="dialog" aria-modal="true" aria-labelledby="slap-modal-title">
+    <div class="modal slap-modal">
+      <div class="modal-head">
+        <div>
+          <div class="section-kicker" style="margin-bottom:4px;">Fun Zone · Mini Game</div>
+          <h2 class="modal-title" id="slap-modal-title">Slap the Captains</h2>
+        </div>
+        <div class="slap-head-meta">
+          <button type="button" class="slap-sound-btn" id="slap-sound-btn">🔊 Sound</button>
+          <button type="button" class="modal-close" id="slap-modal-close" aria-label="Close game">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="modal-body" id="slap-game-body"></div>
+    </div>
+  </div>
+
+  <!-- ESPODIA AI Floating Round Button & Chat Panel -->
+  <button
+    type="button"
+    class="ai-fab"
+    id="espodia-ai-fab"
+    aria-label="Open ESPODIA AI assistant"
+    aria-expanded="false"
+    aria-controls="espodia-ai-panel"
+  >
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/>
+    </svg>
+  </button>
+  <span class="ai-fab-label" aria-hidden="true">ESPODIA AI</span>
+
+  <aside class="ai-panel" id="espodia-ai-panel" role="dialog" aria-label="ESPODIA AI Assistant">
+    <div class="ai-head">
+      <div class="ai-head-left">
+        <span class="ai-avatar" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/>
+          </svg>
+        </span>
+        <div>
+          <div class="ai-title">ESPODIA AI</div>
+          <div class="ai-status"><span class="ai-status-dot"></span> Live Fest Assistant</div>
+        </div>
+      </div>
+      <div class="ai-head-actions">
+        <button type="button" class="ai-icon-btn" id="ai-clear-btn" aria-label="Clear chat" title="Clear chat">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>
+          </svg>
+        </button>
+        <button type="button" class="ai-icon-btn" id="ai-close-btn" aria-label="Close ESPODIA AI">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="ai-messages" id="ai-messages"></div>
+
+    <form class="ai-form" id="ai-form" autocomplete="off">
+      <input
+        type="text"
+        id="ai-input"
+        class="ai-input"
+        maxlength="500"
+        placeholder="Ask anything about ESPODIA 2K26..."
+        aria-label="Ask ESPODIA AI"
+        required
+      />
+      <button type="submit" class="ai-send" id="ai-send-btn" aria-label="Send message">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </form>
+  </aside>
+
+  <script src="{{ url_for('static', filename='js/common.js') }}?v=4"></script>
+  <script src="{{ url_for('static', filename='js/ai_chat.js') }}?v=1"></script>
+  <script src="{{ url_for('static', filename='js/slap_game.js') }}?v=2"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

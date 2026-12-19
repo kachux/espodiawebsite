@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Results — {{ brand.event_name }} {{ brand.event_year }}{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container page-hero-inner">
+    <div>
+      <div class="section-kicker">Official Outcomes</div>
+      <h1 class="page-title">Results</h1>
+      <p class="section-subtitle">Browse published championship results grouped by programme. Filter by event, category, team, or finishing position.</p>
+    </div>
+    <div class="page-meta-badge">
+      <span class="text-accent font-num" id="results-count-badge">{{ stats.total_published_results }}</span>
+      <span>Published Results</span>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <form class="filter-panel results-filters" id="results-filter-form">
+      <div class="field">
+        <label class="field-label" for="res-search">Search</label>
+        <div class="search-wrap">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input id="res-search" type="search" class="input" placeholder="Programme, candidate, team..." />
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="res-programme">Programme</label>
+        <select id="res-programme" class="select">
+          <option value="">All Programmes</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="res-category">Category</label>
+        <select id="res-category" class="select">
+          <option value="">All Categories</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="res-team">Team</label>
+        <select id="res-team" class="select">
+          <option value="">All Teams</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="res-position">Position</label>
+        <select id="res-position" class="select">
+          <option value="">All Positions</option>
+          <option value="1">1st Position (Gold)</option>
+          <option value="2">2nd Position (Silver)</option>
+          <option value="3">3rd Position (Bronze)</option>
+          <option value="4">4th Position</option>
+          <option value="5">5th Position</option>
+        </select>
+      </div>
+
+      <button type="button" class="btn btn-ghost" id="res-reset-btn">Reset</button>
+    </form>
+
+    <div id="results-container">
+      <div class="results-grid">
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Big Programme Result Detail Modal -->
+<div class="modal-backdrop" id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-res-title">
+  <div class="modal result-modal-wide">
+    <div class="modal-head">
+      <div>
+        <div class="section-kicker" id="modal-res-kicker" style="margin-bottom:4px;">Official Result</div>
+        <h2 class="modal-title result-modal-title" id="modal-res-title">—</h2>
+        <div id="modal-res-sub" class="text-muted" style="font-size:13.5px;margin-top:5px;"></div>
+      </div>
+      <button type="button" class="modal-close" id="result-modal-close" aria-label="Close result details">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body" id="result-modal-body"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/public.js') }}?v=7"></script>
+{% endblock %}

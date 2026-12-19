@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Leaderboard — {{ brand.event_name }} {{ brand.event_year }}{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container page-hero-inner">
+    <div>
+      <div class="section-kicker">Official Standings</div>
+      <h1 class="page-title">The Championship Table</h1>
+      <p class="section-subtitle">Live team rankings computed purely from published results. Ties break by Gold, Silver, then Bronze medals.</p>
+    </div>
+    <div class="page-meta-badge">
+      <span class="live-dot" aria-hidden="true"></span>
+      <span>Auto-Updating</span>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div id="leaderboard-container">
+      {% if leaderboard %}
+      <div class="table-shell">
+        <div class="table-scroll">
+          <table class="standings-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Team Name</th>
+                <th class="num">Gold</th>
+                <th class="num">Silver</th>
+                <th class="num">Bronze</th>
+                <th class="pts">Total Points</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in leaderboard %}
+              <tr class="{% if row.rank <= 3 %}rank-{{ row.rank }}{% endif %}">
+                <td><span class="rank-pill">{{ row.rank }}</span></td>
+                <td>
+                  <div class="team-cell">
+                    <div class="team-monogram">{{ row.team_short_code or row.team_name[:2]|upper }}</div>
+                    <div>
+                      <div class="team-name-main">{{ row.team_name }}</div>
+                      <div class="team-meta-sub">{{ row.total_results }} result(s)</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="num"><span class="medal-count gold">{{ row.gold }}</span></td>
+                <td class="num"><span class="medal-count silver">{{ row.silver }}</span></td>
+                <td class="num"><span class="medal-count bronze">{{ row.bronze }}</span></td>
+                <td class="pts"><span class="points-total">{{ row.total_points }}</span></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="tiebreak-note">Tie-breaking order: Total Points → Gold Medals → Silver Medals → Bronze Medals</div>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+            <path d="M4 22h16"/>
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+          </svg>
+        </div>
+        <h3 class="empty-title">THE RACE HASN'T STARTED YET.</h3>
+        <p class="empty-desc">Team standings will calculate automatically as soon as official results are published.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <div class="section-kicker">Individual Standings</div>
+        <h2 class="section-title">Espodia Top Performers</h2>
+        <p class="section-subtitle">Highest-scoring candidates automatically ranked across all published events.</p>
+      </div>
+    </div>
+    <div id="toppers-container">
+      {% if top_performers %}
+      <div class="toppers-grid">
+        {% for item in top_performers %}
+        <article class="topper-card {% if item.rank <= 3 %}rank-{{ item.rank }}{% endif %}">
+          <div class="topper-head">
+            <span class="topper-rank">RANK #{{ item.rank }}</span>
+            <div class="topper-pts">{{ item.total_points }}<span>POINTS</span></div>
+          </div>
+          <div>
+            <h3 class="topper-name">{{ item.candidate_name }}</h3>
+            <div class="topper-team">{{ item.team_name }} · {{ item.candidate_reg_no }}</div>
+          </div>
+          <div class="topper-ach">{{ item.achievements }}</div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+        </div>
+        <h3 class="empty-title">TOP PERFORMERS WILL APPEAR HERE.</h3>
+        <p class="empty-desc">Highest-scoring athletes are ranked automatically from published championship results.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/public.js') }}"></script>
+{% endblock %}

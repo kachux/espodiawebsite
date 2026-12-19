@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="team-csrf-token" content="{{ team_csrf_token }}" />
+  <title>{{ team.name }} Registration — {{ brand.event_name }} {{ brand.event_year }}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}?v=2" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v=6" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/team_register.css') }}?v=1" />
+</head>
+<body>
+  <header class="tr-topbar">
+    <div class="container tr-topbar-inner">
+      <div class="tr-brand-row">
+        <a href="{{ url_for('home_page') }}" aria-label="Home">
+          <img
+            src="{{ url_for('static', filename='img/espodia-logo-dark.png') }}"
+            alt="{{ brand.event_name }} Sports Meet 2026"
+            class="tr-logo"
+          />
+        </a>
+        <span class="tr-team-badge">
+          <span class="live-dot"></span>
+          {{ team.name }} {% if team.short_code %}({{ team.short_code }}){% endif %}
+        </span>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:10px;">
+        <a href="{{ url_for('home_page') }}" class="btn btn-ghost btn-sm">Public Site</a>
+        <button type="button" class="btn btn-danger btn-sm" id="team-logout-btn">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero" style="padding:46px 0 36px;">
+      <div class="container page-hero-inner">
+        <div>
+          <div class="section-kicker">Team Registration Portal</div>
+          <h1 class="page-title">{{ team.name }}</h1>
+          <p class="section-subtitle">Select any <strong>Individual</strong> or <strong>Group</strong> programme below to register up to <strong>3 candidates</strong> from {{ team.name }} only. Group programmes will not appear on personal candidate cards.</p>
+        </div>
+        <div class="page-meta-badge">
+          <span class="text-accent font-num" id="tr-cand-count">0</span>
+          <span>{{ team.name }} Candidates</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:36px;">
+      <div class="container">
+        <div class="tr-toolbar">
+          <div class="tr-filter-tabs" id="tr-tabs">
+            <button type="button" class="tr-tab active" data-filter="all">All Programmes</button>
+            <button type="button" class="tr-tab" data-filter="individual">Individual</button>
+            <button type="button" class="tr-tab" data-filter="group">Group</button>
+          </div>
+          <div class="search-wrap" style="min-width:250px;flex:0 1 320px;">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="search" id="tr-prog-search" class="input" placeholder="Search programme..." />
+          </div>
+        </div>
+
+        <div id="tr-programmes-grid" class="tr-grid">
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Select Up to 3 Candidates Modal -->
+  <div class="modal-backdrop" id="tr-modal" role="dialog" aria-modal="true" aria-labelledby="tr-modal-title">
+    <div class="modal" style="max-width:680px;">
+      <div class="modal-head">
+        <div>
+          <div class="section-kicker" id="tr-modal-kicker" style="margin-bottom:4px;">Register Candidates</div>
+          <h2 class="modal-title" id="tr-modal-title">—</h2>
+          <div class="text-muted" id="tr-modal-sub" style="font-size:12.5px;margin-top:4px;"></div>
+        </div>
+        <button type="button" class="modal-close" id="tr-modal-close" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <input type="search" id="tr-cand-search" class="input" placeholder="Search {{ team.name }} candidate name or reg no..." style="flex:1;min-width:200px;" />
+          <span class="tag tag-accent" id="tr-selected-pill">0 / 3 Selected</span>
+        </div>
+        <div class="tr-picker-grid" id="tr-picker-grid"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost btn-sm" id="tr-modal-cancel">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="tr-modal-save">Save Selection</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='js/common.js') }}?v=4"></script>
+  <script src="{{ url_for('static', filename='js/team_register.js') }}?v=1"></script>
+</body>
+</html>
