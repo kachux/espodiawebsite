@@ -356,7 +356,10 @@ def get_top_performers(limit: int = 12, include_drafts: bool = False) -> list[di
         LEFT JOIN programme_categories ppc ON ppc.id = p.category_id
         WHERE COALESCE(ppc.entry_type, 'individual') = 'individual'
         GROUP BY c.id, c.full_name, c.reg_no, t.id, t.name, t.short_code, pc.name
-        HAVING total_points > 0 OR gold > 0 OR silver > 0 OR bronze > 0
+        HAVING COALESCE(SUM(r.points), 0) > 0
+            OR SUM(CASE WHEN r.position = 1 THEN 1 ELSE 0 END) > 0
+            OR SUM(CASE WHEN r.position = 2 THEN 1 ELSE 0 END) > 0
+            OR SUM(CASE WHEN r.position = 3 THEN 1 ELSE 0 END) > 0
         ORDER BY total_points DESC, gold DESC, silver DESC, bronze DESC, c.full_name ASC
         LIMIT ?
         """,
