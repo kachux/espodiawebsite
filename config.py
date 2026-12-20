@@ -1,10 +1,44 @@
 import os
 import secrets
+import tempfile
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
-INSTANCE_DIR = BASE_DIR / "instance"
-INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _detect_readonly_runtime(base_dir: Path) -> bool:
+    """Detect serverless or read-only deployments where project root cannot be written."""
+    if any(
+        os.environ.get(var)
+        for var in ("VERCEL", "VERCEL_ENV", "AWS_LAMBDA_FUNCTION_NAME", "NOW_REGION")
+    ):
+        return True
+
+    probe_dir = base_dir / "instance"
+    probe_file = probe_dir / f".write_probe_{os.getpid()}"
+    try:
+        probe_dir.mkdir(parents=True, exist_ok=True)
+        probe_file.write_text("ok", encoding="utf-8")
+        probe_file.unlink(missing_ok=True)
+        return False
+    except OSError:
+        return True
+
+
+IS_SERVERLESS_RUNTIME = _detect_readonly_runtime(BASE_DIR)
+
+if IS_SERVERLESS_RUNTIME:
+    _RUNTIME_BASE = Path(tempfile.gettempdir()) / "espodia_runtime"
+    INSTANCE_DIR = _RUNTIME_BASE / "instance"
+    DEFAULT_GALLERY_DIR = _RUNTIME_BASE / "uploads" / "gallery"
+else:
+    INSTANCE_DIR = BASE_DIR / "instance"
+    DEFAULT_GALLERY_DIR = BASE_DIR / "static" / "uploads" / "gallery"
+
+try:
+    INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
+except OSError:
+    pass
 
 
 def _load_dotenv() -> None:
@@ -35,14 +69,18 @@ def _load_or_create_secret_key() -> str:
         return env_secret
 
     key_file = INSTANCE_DIR / ".secret_key"
-    if key_file.exists():
-        content = key_file.read_text(encoding="utf-8").strip()
-        if len(content) >= 32:
-            return content
+    try:
+        if key_file.exists():
+            content = key_file.read_text(encoding="utf-8").strip()
+            if len(content) >= 32:
+                return content
+    except OSError:
+        pass
 
     generated = secrets.token_hex(32)
-    key_file.write_text(generated, encoding="utf-8")
     try:
+        INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
+        key_file.write_text(generated, encoding="utf-8")
         os.chmod(key_file, 0o600)
     except OSError:
         pass
@@ -50,6 +88,7 @@ def _load_or_create_secret_key() -> str:
 
 
 class Config:
+    IS_SERVERLESS_RUNTIME = IS_SERVERLESS_RUNTIME
     SECRET_KEY = _load_or_create_secret_key()
     DATABASE_PATH = Path(
         os.environ.get("ESPODIA_DB_PATH", str(INSTANCE_DIR / "espodia.db"))
@@ -61,7 +100,7 @@ class Config:
     PERMANENT_SESSION_LIFETIME = 60 * 60 * 12  # 12 hours
     MAX_CONTENT_LENGTH = 10 * 1024 * 1024  # 10 MB for gallery uploads
     GALLERY_UPLOAD_DIR = Path(
-        os.environ.get("ESPODIA_GALLERY_DIR", str(BASE_DIR / "static" / "uploads" / "gallery"))
+        os.environ.get("ESPODIA_GALLERY_DIR", str(DEFAULT_GALLERY_DIR))
     )
     ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
     GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")

@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 from flask import Flask, jsonify, redirect, render_template, request, send_from_directory, url_for
+from werkzeug.exceptions import NotFound
 
 from api import api_bp
 from auth import (
@@ -13,7 +14,7 @@ from auth import (
     team_page_required,
 )
 from config import Config
-from database import close_db, get_public_settings, init_db
+from database import DEFAULT_EVENT_SETTINGS, close_db, get_public_settings, init_db
 from services import (
     get_gallery_images,
     get_grouped_results,
@@ -36,8 +37,13 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     @app.context_processor
     def inject_globals():
+        try:
+            brand = get_public_settings()
+        except Exception as exc:
+            app.logger.warning("Failed to load public settings: %s", exc)
+            brand = dict(DEFAULT_EVENT_SETTINGS)
         return {
-            "brand": get_public_settings(),
+            "brand": brand,
             "current_path": request.path,
         }
 
@@ -95,8 +101,20 @@ def create_app(test_config: dict | None = None) -> Flask:
     @app.get("/media/gallery/<path:filename>")
     def serve_gallery_media(filename: str):
         upload_dir = Path(app.config["GALLERY_UPLOAD_DIR"])
-        upload_dir.mkdir(parents=True, exist_ok=True)
-        return send_from_directory(str(upload_dir), filename)
+        try:
+            upload_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
+        try:
+            return send_from_directory(str(upload_dir), filename)
+        except NotFound:
+            bundled_dir = Path(app.root_path) / "static" / "uploads" / "gallery"
+            if bundled_dir != upload_dir:
+                try:
+                    return send_from_directory(str(bundled_dir), filename)
+                except NotFound:
+                    pass
+            return jsonify({"error": "Gallery image not found."}), 404
 
     @app.get("/game")
     def runner_game_page():
@@ -177,10 +195,25 @@ def create_app(test_config: dict | None = None) -> Flask:
         return render_template("error.html", code=404, message="Page not found."), 404
 
     @app.errorhandler(500)
-    def handle_500(_error):
+    def handle_500(error):
+        app.logger.exception("Unhandled 500 error on %s: %s", request.path, error)
         if request.path.startswith("/api/"):
-            return jsonify({"error": "An internal server error occurred."}), 500
-        return render_template("error.html", code=500, message="Internal server error."), 500
+            return (
+                jsonify(
+                    {
+                        "error": "An internal server error occurred while processing the request.",
+                        "code": "INTERNAL_SERVER_ERROR",
+                    }
+                ),
+                500,
+            )
+        try:
+            return render_template("error.html", code=500, message="Internal server error."), 500
+        except Exception:
+            return (
+                "<h1>500 — Internal Server Error</h1><p>Please check server logs or try again.</p>",
+                500,
+            )
 
     return app
 

@@ -95,6 +95,32 @@ def _parse_bool(value: Any) -> bool:
 # ---------------------------------------------------------------------------
 
 
+@api_bp.get("/health")
+def health_check():
+    """Lightweight health and database connectivity check."""
+    try:
+        get_db().execute("SELECT 1").fetchone()
+        return jsonify(
+            {
+                "ok": True,
+                "database": "sqlite",
+                "serverless_runtime": bool(current_app.config.get("IS_SERVERLESS_RUNTIME")),
+            }
+        )
+    except Exception as exc:
+        current_app.logger.exception("Health check failed: %s", exc)
+        return (
+            jsonify(
+                {
+                    "ok": False,
+                    "error": "Database connection unavailable.",
+                    "detail": str(exc),
+                }
+            ),
+            503,
+        )
+
+
 @api_bp.get("/public/overview")
 def public_overview():
     return jsonify(
@@ -2024,7 +2050,18 @@ def admin_upload_gallery():
 
     caption = _clean_text(request.form.get("caption"), 180)
     upload_dir = Path(current_app.config["GALLERY_UPLOAD_DIR"])
-    upload_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        upload_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        current_app.logger.exception("Gallery upload dir unavailable: %s", exc)
+        return (
+            jsonify(
+                {
+                    "error": "Upload storage directory is not writable in this environment. Configure ESPODIA_GALLERY_DIR or external storage."
+                }
+            ),
+            500,
+        )
 
     db = get_db()
     saved_ids = []
@@ -2039,7 +2076,11 @@ def admin_upload_gallery():
         ext = orig_name.rsplit(".", 1)[1].lower()
         stored_name = f"{uuid.uuid4().hex}.{ext}"
         target_path = upload_dir / stored_name
-        file_obj.save(str(target_path))
+        try:
+            file_obj.save(str(target_path))
+        except OSError as exc:
+            current_app.logger.exception("Failed to save gallery file %s: %s", stored_name, exc)
+            return jsonify({"error": "Failed to write uploaded image to storage."}), 500
 
         # Basic non-empty check
         if not target_path.exists() or target_path.stat().st_size == 0:
