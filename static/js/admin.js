@@ -114,11 +114,12 @@
   const crudSubmit = document.getElementById("crud-modal-submit");
   let crudOnSubmit = null;
 
-  function openCrudModal({ title, bodyHtml, submitLabel = "Save", wide = false, onSubmit }) {
+  function openCrudModal({ title, bodyHtml, submitLabel = "Save", wide = false, hideSubmit = false, onSubmit }) {
     crudTitle.textContent = title;
     crudBody.innerHTML = bodyHtml;
     crudSubmit.textContent = submitLabel;
-    crudOnSubmit = onSubmit;
+    crudSubmit.style.display = hideSubmit ? "none" : "";
+    crudOnSubmit = onSubmit || null;
     crudModal.querySelector(".modal")?.classList.toggle("modal-wide", Boolean(wide));
     crudModal.classList.add("open");
     document.body.style.overflow = "hidden";
@@ -130,6 +131,7 @@
     crudModal.classList.remove("open");
     document.body.style.overflow = "";
     crudSubmit.disabled = false;
+    crudSubmit.style.display = "";
     crudOnSubmit = null;
   }
 
@@ -832,7 +834,7 @@
                 ? `<span class="tag tag-warning">${esc(p.participant_count)} team(s)</span>`
                 : `<span class="tag tag-accent">${esc(p.participant_count)} cand(s)</span>`;
               return `
-                <tr>
+                <tr class="prog-row-clickable" data-view-prog="${esc(p.id)}" title="Click to view registered candidates">
                   <td>
                     <strong>${esc(p.name)}</strong>
                     ${p.venue ? `<div class="text-muted" style="font-size:11.5px;">${esc(p.venue)}</div>` : ""}
@@ -858,6 +860,13 @@
         </tbody>
       </table>
     `;
+    container.querySelectorAll("tr[data-view-prog]").forEach((tr) => {
+      tr.addEventListener("click", (e) => {
+        if (e.target.closest(".row-actions, button, a")) return;
+        const p = state.programmes.find((x) => String(x.id) === tr.getAttribute("data-view-prog"));
+        if (p) openProgrammeRosterModal(p);
+      });
+    });
     container.querySelectorAll("[data-part-prog]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const p = state.programmes.find((x) => String(x.id) === btn.getAttribute("data-part-prog"));
@@ -886,6 +895,81 @@
         }
       });
     });
+  }
+
+  async function openProgrammeRosterModal(prog) {
+    const sched = prog.schedule_display || prog.scheduled_at || "Schedule TBA";
+    openCrudModal({
+      title: `${prog.name} — Registered Candidates`,
+      wide: true,
+      hideSubmit: true,
+      bodyHtml: `<p class="text-muted" style="margin:0;">Loading registered candidates...</p>`,
+    });
+
+    try {
+      const data = await api(`/api/admin/programmes/${prog.id}/participants`);
+      const participants = data.participants || [];
+      const byTeam = new Map();
+      participants.forEach((c) => {
+        const key = c.team_name || "Unassigned";
+        if (!byTeam.has(key)) byTeam.set(key, []);
+        byTeam.get(key).push(c);
+      });
+
+      const metaHtml = `
+        <div class="roster-meta-bar">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <span class="tag ${prog.entry_type === "team" ? "tag-warning" : "tag-accent"}">${esc(prog.category_name)}</span>
+            <span class="tag">${esc(participants.length)} Registered Candidate${participants.length === 1 ? "" : "s"}</span>
+            <span class="text-muted" style="font-size:12.5px;">${esc(sched)}${prog.venue ? ` · ${esc(prog.venue)}` : ""}</span>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="roster-edit-btn">Manage ${prog.entry_type === "team" ? "Teams" : "Participants"}</button>
+        </div>
+      `;
+
+      const listHtml = participants.length
+        ? `<div class="roster-team-grid">
+            ${Array.from(byTeam.entries())
+              .map(
+                ([teamName, list]) => `
+                <div class="roster-team-card">
+                  <div class="roster-team-head">
+                    <strong>${esc(teamName)}</strong>
+                    <span class="tag tag-accent">${esc(list.length)}</span>
+                  </div>
+                  <div class="roster-cand-list">
+                    ${list
+                      .map(
+                        (c, idx) => `
+                        <div class="roster-cand-row">
+                          <span class="roster-cand-num">${idx + 1}.</span>
+                          <div style="min-width:0;flex:1;">
+                            <div class="roster-cand-name">${esc(c.full_name)}</div>
+                            <div class="roster-cand-reg">${esc(c.reg_no)}${c.notes ? ` · ${esc(c.notes)}` : ""}</div>
+                          </div>
+                        </div>
+                      `
+                      )
+                      .join("")}
+                  </div>
+                </div>
+              `
+              )
+              .join("")}
+          </div>`
+        : `<div class="empty-state" style="padding:28px 18px;">
+            <p class="empty-title" style="font-size:15px;">No candidates registered yet.</p>
+            <p class="empty-desc" style="margin:6px 0 0;">Candidates registered via Team Registration or Admin will appear here.</p>
+          </div>`;
+
+      crudBody.innerHTML = metaHtml + listHtml;
+      document.getElementById("roster-edit-btn")?.addEventListener("click", () => {
+        closeCrudModal();
+        openParticipantsModal(prog);
+      });
+    } catch (err) {
+      crudBody.innerHTML = `<p class="text-danger" style="margin:0;">${esc(err.message || "Failed to load candidates.")}</p>`;
+    }
   }
 
   async function openParticipantsModal(prog) {
