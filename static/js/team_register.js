@@ -66,9 +66,10 @@
 
     grid.innerHTML = list
       .map((p) => {
+        const maxPer = Number(p.max_per_team || 3);
         const cnt = (p.selected_candidates || []).length;
-        const quotaCls = cnt >= 3 ? "full" : cnt > 0 ? "has" : "";
-        const quotaText = cnt >= 3 ? "3 / 3 FULL" : `${cnt} / 3`;
+        const quotaCls = cnt >= maxPer ? "full" : cnt > 0 ? "has" : "";
+        const quotaText = cnt >= maxPer ? `${maxPer} / ${maxPer} FULL` : `${cnt} / ${maxPer}`;
         const chosenHtml = cnt
           ? p.selected_candidates
               .map(
@@ -83,7 +84,7 @@
           : `<div class="text-muted" style="font-size:12px;">No candidates selected yet.</div>`;
 
         return `
-          <button type="button" class="tr-card ${cnt >= 3 ? "full" : ""}" data-prog-id="${esc(p.id)}">
+          <button type="button" class="tr-card ${cnt >= maxPer ? "full" : ""}" data-prog-id="${esc(p.id)}">
             <div class="tr-card-head">
               <div>
                 <h2 class="tr-prog-name">${esc(p.name)}</h2>
@@ -112,7 +113,8 @@
 
   function renderPicker() {
     const q = (candSearchEl.value || "").trim().toLowerCase();
-    selectedPill.textContent = `${state.pickedIds.size} / 3 Selected`;
+    const maxPer = Number(state.activeProg?.max_per_team || 3);
+    selectedPill.textContent = `${state.pickedIds.size} / ${maxPer} Selected`;
 
     const list = state.candidates.filter((c) => {
       if (!q) return true;
@@ -142,10 +144,11 @@
     pickerGrid.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
       cb.addEventListener("change", () => {
         const id = Number(cb.value);
+        const maxPer = Number(state.activeProg?.max_per_team || 3);
         if (cb.checked) {
-          if (state.pickedIds.size >= 3) {
+          if (state.pickedIds.size >= maxPer) {
             cb.checked = false;
-            toast("You can select a maximum of 3 candidates per programme.", "error");
+            toast(`You can select a maximum of ${maxPer} candidates for this programme.`, "error");
             return;
           }
           state.pickedIds.add(id);
@@ -153,20 +156,21 @@
           state.pickedIds.delete(id);
         }
         cb.closest(".tr-cand-option")?.classList.toggle("selected", cb.checked);
-        selectedPill.textContent = `${state.pickedIds.size} / 3 Selected`;
+        selectedPill.textContent = `${state.pickedIds.size} / ${maxPer} Selected`;
       });
     });
   }
 
   function openPickerModal(prog) {
+    const maxPer = Number(prog.max_per_team || 3);
     state.activeProg = prog;
     state.pickedIds = new Set((prog.selected_ids || []).map(Number));
     candSearchEl.value = "";
     modalKicker.textContent = `${prog.category_name} Programme · ${state.team?.name || ""}`;
     modalTitle.textContent = prog.name;
     modalSub.textContent = prog.is_group
-      ? "Select up to 3 candidates from your team (Group programmes are kept hidden from personal candidate cards)."
-      : "Select up to 3 candidates from your team only.";
+      ? `Select up to ${maxPer} candidates from your team (Group programmes are kept hidden from personal candidate cards).`
+      : `Select up to ${maxPer} candidates from your team only.`;
     renderPicker();
     modal.classList.add("open");
     document.body.style.overflow = "hidden";

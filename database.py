@@ -301,6 +301,7 @@ CREATE TABLE IF NOT EXISTS programmes (
     venue TEXT NOT NULL DEFAULT '',
     scheduled_at TEXT NOT NULL DEFAULT '',
     description TEXT NOT NULL DEFAULT '',
+    max_per_team INTEGER,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     FOREIGN KEY (category_id) REFERENCES programme_categories(id) ON DELETE SET NULL
@@ -437,6 +438,7 @@ def _init_postgres(database_url: str) -> None:
     conn = _connect_postgres(database_url)
     try:
         conn.executescript(_load_postgres_schema_sql())
+        conn.execute("ALTER TABLE programmes ADD COLUMN IF NOT EXISTS max_per_team INTEGER")
         _seed_defaults(conn)
         conn.commit()
     finally:
@@ -480,6 +482,8 @@ def _init_sqlite(db_path: Path) -> None:
             conn.execute("ALTER TABLE programmes ADD COLUMN event_date TEXT NOT NULL DEFAULT ''")
         if "event_time" not in prog_cols:
             conn.execute("ALTER TABLE programmes ADD COLUMN event_time TEXT NOT NULL DEFAULT ''")
+        if "max_per_team" not in prog_cols:
+            conn.execute("ALTER TABLE programmes ADD COLUMN max_per_team INTEGER")
 
         team_cols = {
             row["name"] for row in conn.execute("PRAGMA table_info(teams)").fetchall()

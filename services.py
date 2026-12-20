@@ -886,7 +886,8 @@ def get_programmes_with_stats() -> list[dict]:
             p.category_id,
             COALESCE(pc.name, 'Individual') AS category_name,
             COALESCE(pc.entry_type, 'individual') AS entry_type,
-            COALESCE(pc.max_per_team, 3) AS max_per_team,
+            COALESCE(p.max_per_team, pc.max_per_team, 3) AS max_per_team,
+            p.max_per_team AS max_per_team_override,
             COALESCE(pc.points_1st, 3) AS points_1st,
             COALESCE(pc.points_2nd, 2) AS points_2nd,
             COALESCE(pc.points_3rd, 1) AS points_3rd,
@@ -905,7 +906,7 @@ def get_programmes_with_stats() -> list[dict]:
         FROM programmes p
         LEFT JOIN programme_categories pc ON pc.id = p.category_id
         LEFT JOIN results r ON r.programme_id = p.id
-        GROUP BY p.id, p.name, p.category_id, pc.name, pc.entry_type, pc.max_per_team, pc.points_1st, pc.points_2nd, pc.points_3rd, p.status, p.event_date, p.event_time, p.venue, p.scheduled_at, p.description, p.created_at, p.updated_at
+        GROUP BY p.id, p.name, p.category_id, pc.name, pc.entry_type, p.max_per_team, pc.max_per_team, pc.points_1st, pc.points_2nd, pc.points_3rd, p.status, p.event_date, p.event_time, p.venue, p.scheduled_at, p.description, p.created_at, p.updated_at
         ORDER BY
             CASE COALESCE(pc.name, 'Individual')
                 WHEN 'Individual' THEN 1
@@ -944,6 +945,7 @@ def get_programmes_with_stats() -> list[dict]:
             "category_name": r["category_name"],
             "entry_type": r["entry_type"],
             "max_per_team": int(r["max_per_team"] or 0),
+            "max_per_team_override": int(r["max_per_team_override"]) if r["max_per_team_override"] is not None else None,
             "points_1st": _format_points(r["points_1st"]),
             "points_2nd": _format_points(r["points_2nd"]),
             "points_3rd": _format_points(r["points_3rd"]),

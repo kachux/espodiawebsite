@@ -989,7 +989,11 @@
               <option value="completed" ${prog?.status === "completed" ? "selected" : ""}>Completed</option>
             </select>
           </div>
-          <div class="field full">
+          <div class="field">
+            <label class="field-label" for="pg-max-per">Max Candidates / Team (optional override)</label>
+            <input id="pg-max-per" name="max_per_team" type="number" min="1" max="50" class="input" value="${esc(prog?.max_per_team_override ?? "")}" placeholder="Category default (3)" />
+          </div>
+          <div class="field">
             <label class="field-label" for="pg-venue">Venue (optional)</label>
             <input id="pg-venue" name="venue" class="input" maxlength="120" value="${esc(prog?.venue || "")}" placeholder="e.g., Main Ground" />
           </div>
@@ -1012,6 +1016,7 @@
           event_time: fd.get("event_time"),
           category_id: fd.get("category_id") || null,
           status: fd.get("status"),
+          max_per_team: fd.get("max_per_team") || null,
           venue: fd.get("venue"),
           description: fd.get("description"),
         };
@@ -1030,6 +1035,7 @@
     });
 
     const catSel = document.getElementById("pg-cat");
+    const maxPerInput = document.getElementById("pg-max-per");
     const pickerWrap = document.getElementById("pg-picker-wrap");
     const pickerLbl = document.getElementById("pg-picker-label");
 
@@ -1040,7 +1046,8 @@
         pickerWrap.innerHTML = buildTeamPickerHtml(currentTeamIds);
         getPickedIds = wireTeamPicker(pickerWrap);
       } else {
-        const maxPer = Number(catObj?.max_per_team || 3);
+        const overrideVal = Number(maxPerInput?.value || 0);
+        const maxPer = overrideVal > 0 ? overrideVal : Number(catObj?.max_per_team || 3);
         pickerLbl.textContent = `Participating Candidates (max ${maxPer} per team — shown on personal candidate cards)`;
         pickerWrap.innerHTML = buildParticipantPickerHtml(currentCandIds, maxPer);
         getPickedIds = wireParticipantPicker(currentCandIds, maxPer);
@@ -1049,6 +1056,7 @@
 
     mountPicker();
     catSel.addEventListener("change", mountPicker);
+    maxPerInput?.addEventListener("input", mountPicker);
   }
 
   document.getElementById("adm-prog-search").addEventListener("input", debounce(renderProgrammesTable, 150));

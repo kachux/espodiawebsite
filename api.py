@@ -432,7 +432,10 @@ def _build_team_portal_payload(team: dict) -> dict:
             p.category_id,
             COALESCE(pc.name, 'Individual') AS category_name,
             COALESCE(pc.entry_type, 'individual') AS entry_type,
-            COALESCE(pc.max_per_team, 3) AS max_per_team,
+            COALESCE(
+                p.max_per_team,
+                CASE WHEN LOWER(COALESCE(pc.name, '')) = 'group' THEN 3 ELSE COALESCE(pc.max_per_team, 3) END
+            ) AS max_per_team,
             COALESCE(pc.points_1st, 3) AS points_1st,
             COALESCE(pc.points_2nd, 2) AS points_2nd,
             COALESCE(pc.points_3rd, 1) AS points_3rd,
@@ -486,7 +489,7 @@ def _build_team_portal_payload(team: dict) -> dict:
                 "name": p["name"],
                 "category_name": p["category_name"],
                 "is_group": is_group,
-                "max_per_team": 3,
+                "max_per_team": int(p["max_per_team"] or 3),
                 "points_1st": int(p["points_1st"]) if float(p["points_1st"]).is_integer() else p["points_1st"],
                 "points_2nd": int(p["points_2nd"]) if float(p["points_2nd"]).is_integer() else p["points_2nd"],
                 "points_3rd": int(p["points_3rd"]) if float(p["points_3rd"]).is_integer() else p["points_3rd"],
@@ -548,7 +551,14 @@ def team_save_programme_participants(team: dict, programme_id: int):
     db = get_db()
     prog = db.execute(
         """
-        SELECT p.id, p.name, COALESCE(pc.name, 'Individual') AS category_name
+        SELECT
+            p.id,
+            p.name,
+            COALESCE(pc.name, 'Individual') AS category_name,
+            COALESCE(
+                p.max_per_team,
+                CASE WHEN LOWER(COALESCE(pc.name, '')) = 'group' THEN 3 ELSE COALESCE(pc.max_per_team, 3) END
+            ) AS max_per_team
         FROM programmes p
         LEFT JOIN programme_categories pc ON pc.id = p.category_id
         WHERE p.id = ?
@@ -570,9 +580,10 @@ def team_save_programme_participants(team: dict, programme_id: int):
             seen.add(cid)
             clean_ids.append(cid)
 
-    # Strictly enforce max 3 candidates per team
-    if len(clean_ids) > 3:
-        return jsonify({"error": "You can select a maximum of 3 candidates per programme."}), 400
+    # Strictly enforce programme's max candidates per team (e.g. 5 for Marathon, 3 default)
+    max_per_team = int(prog["max_per_team"] or 3)
+    if max_per_team > 0 and len(clean_ids) > max_per_team:
+        return jsonify({"error": f"You can select a maximum of {max_per_team} candidates for {prog['name']}."}), 400
 
     tid = int(team["id"])
     if clean_ids:
@@ -1139,7 +1150,7 @@ def _get_programme_rule(db, programme_id: int) -> dict:
             p.name,
             COALESCE(pc.name, 'Individual') AS category_name,
             COALESCE(pc.entry_type, 'individual') AS entry_type,
-            COALESCE(pc.max_per_team, 3) AS max_per_team,
+            COALESCE(p.max_per_team, pc.max_per_team, 3) AS max_per_team,
             COALESCE(pc.points_1st, 3) AS points_1st,
             COALESCE(pc.points_2nd, 2) AS points_2nd,
             COALESCE(pc.points_3rd, 1) AS points_3rd
@@ -1246,6 +1257,9 @@ def admin_create_programme():
         event_date, event_time
     )
     description = _clean_text(data.get("description"), 400)
+    max_per_team = _parse_int(data.get("max_per_team"))
+    if max_per_team is not None and (max_per_team < 1 or max_per_team > 50):
+        return jsonify({"error": "Max candidates per team must be between 1 and 50."}), 400
 
     if not name:
         return jsonify({"error": "Programme name is required."}), 400
@@ -1262,8 +1276,8 @@ def admin_create_programme():
     programme_id = insert_returning_id(
         db,
         """
-        INSERT INTO programmes (name, category_id, status, event_date, event_time, venue, scheduled_at, description, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO programmes (name, category_id, status, event_date, event_time, venue, scheduled_at, description, max_per_team, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             name,
@@ -1274,6 +1288,7 @@ def admin_create_programme():
             venue,
             scheduled_at,
             description,
+            max_per_team,
             now,
             now,
         ),
@@ -1313,18 +1328,26 @@ def admin_update_programme(programme_id: int):
         return jsonify({"error": "Status must be upcoming, live, or completed."}), 400
 
     db = get_db()
-    if not db.execute("SELECT id FROM programmes WHERE id = ?", (programme_id,)).fetchone():
+    existing_prog = db.execute("SELECT id, max_per_team FROM programmes WHERE id = ?", (programme_id,)).fetchone()
+    if not existing_prog:
         return jsonify({"error": "Programme not found."}), 404
     if category_id is not None and not db.execute(
         "SELECT id FROM programme_categories WHERE id = ?", (category_id,)
     ).fetchone():
         return jsonify({"error": "Selected category does not exist."}), 400
 
+    if "max_per_team" in data:
+        max_per_team = _parse_int(data.get("max_per_team"))
+        if max_per_team is not None and (max_per_team < 1 or max_per_team > 50):
+            return jsonify({"error": "Max candidates per team must be between 1 and 50."}), 400
+    else:
+        max_per_team = existing_prog["max_per_team"]
+
     now = utc_now_iso()
     db.execute(
         """
         UPDATE programmes
-        SET name = ?, category_id = ?, status = ?, event_date = ?, event_time = ?, venue = ?, scheduled_at = ?, description = ?, updated_at = ?
+        SET name = ?, category_id = ?, status = ?, event_date = ?, event_time = ?, venue = ?, scheduled_at = ?, description = ?, max_per_team = ?, updated_at = ?
         WHERE id = ?
         """,
         (
@@ -1336,6 +1359,7 @@ def admin_update_programme(programme_id: int):
             venue,
             scheduled_at,
             description,
+            max_per_team,
             now,
             programme_id,
         ),

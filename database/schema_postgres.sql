@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS programmes (
     venue TEXT NOT NULL DEFAULT '',
     scheduled_at TEXT NOT NULL DEFAULT '',
     description TEXT NOT NULL DEFAULT '',
+    max_per_team INTEGER,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
