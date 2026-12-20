@@ -104,6 +104,14 @@ def create_app(test_config: dict | None = None) -> Flask:
             top_performers=get_top_performers(12),
         )
 
+    @app.get("/sitemap.xml")
+    def sitemap_xml():
+        return send_from_directory(
+            str(Path(app.root_path) / "static"),
+            "sitemap.xml",
+            mimetype="application/xml",
+        )
+
     @app.get("/media/gallery/<path:filename>")
     def serve_gallery_media(filename: str):
         upload_dir = Path(app.config["GALLERY_UPLOAD_DIR"])
