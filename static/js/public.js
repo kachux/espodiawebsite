@@ -274,10 +274,14 @@
         <div class="results-grid">
           ${groups
             .map((group) => {
-              const rowsHtml = [1, 2, 3]
+              const hasTop5 =
+                (group.programme_name || "").trim().toLowerCase() === "marathon" ||
+                (group.podium && ((group.podium["4"] || []).length > 0 || (group.podium["5"] || []).length > 0));
+              const positions = hasTop5 ? [1, 2, 3, 4, 5] : [1, 2, 3];
+              const rowsHtml = positions
                 .map((pos) => {
                   const list = (group.podium && group.podium[String(pos)]) || [];
-                  const lbl = pos === 1 ? "1st" : pos === 2 ? "2nd" : "3rd";
+                  const lbl = pos === 1 ? "1st" : pos === 2 ? "2nd" : pos === 3 ? "3rd" : pos === 4 ? "4th" : "5th";
                   if (!list.length) {
                     if (posEl && posEl.value) return "";
                     return `

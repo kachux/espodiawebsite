@@ -1575,6 +1575,16 @@ def admin_list_results():
     )
 
 
+def _programme_position_points(rule: dict, position: int) -> float:
+    if (rule.get("name") or "").strip().lower() == "marathon":
+        return {1: 5.0, 2: 4.0, 3: 3.0, 4: 2.0, 5: 1.0}.get(position, 0.0)
+    return {
+        1: float(rule.get("points_1st") or 0),
+        2: float(rule.get("points_2nd") or 0),
+        3: float(rule.get("points_3rd") or 0),
+    }.get(position, 0.0)
+
+
 @api_bp.post("/admin/results/batch")
 @admin_api_required
 def admin_save_result_batch():
@@ -1647,15 +1657,7 @@ def admin_save_result_batch():
             team_id = crow["team_id"]
 
         if points is None:
-            points = (
-                float(rule.get("points_1st") or 0)
-                if position == 1
-                else float(rule.get("points_2nd") or 0)
-                if position == 2
-                else float(rule.get("points_3rd") or 0)
-                if position == 3
-                else 0.0
-            )
+            points = _programme_position_points(rule, position)
         if points < 0:
             return jsonify({"error": "Points must be 0 or greater."}), 400
 
@@ -1823,16 +1825,9 @@ def admin_create_result():
     if not db.execute("SELECT id FROM teams WHERE id = ?", (team_id,)).fetchone():
         return jsonify({"error": "Selected team does not exist."}), 400
 
-    # Auto-assign category default points if not explicitly supplied
+    # Auto-assign programme/category default points if not explicitly supplied
     if points is None:
-        if position == 1:
-            points = float(rule.get("points_1st") or 0)
-        elif position == 2:
-            points = float(rule.get("points_2nd") or 0)
-        elif position == 3:
-            points = float(rule.get("points_3rd") or 0)
-        else:
-            points = 0.0
+        points = _programme_position_points(rule, position)
     if points < 0:
         return jsonify({"error": "Points must be 0 or greater."}), 400
 

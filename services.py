@@ -582,7 +582,7 @@ def get_candidates(
         )
         if pr["achievement_note"].strip():
             ach_map[cid].append(pr["achievement_note"].strip())
-        elif pos in (1, 2, 3):
+        elif pos in (1, 2, 3, 4, 5):
             ach_map[cid].append(f"{position_label(pos)} in {pr['programme_name']}")
 
     result = []
@@ -937,35 +937,44 @@ def get_programmes_with_stats() -> list[dict]:
         for ptr in pt_rows:
             team_ids_map[ptr["programme_id"]].append(ptr["team_id"])
 
-    return [
-        {
-            "id": r["id"],
-            "name": r["name"],
-            "category_id": r["category_id"],
-            "category_name": r["category_name"],
-            "entry_type": r["entry_type"],
-            "max_per_team": int(r["max_per_team"] or 0),
-            "max_per_team_override": int(r["max_per_team_override"]) if r["max_per_team_override"] is not None else None,
-            "points_1st": _format_points(r["points_1st"]),
-            "points_2nd": _format_points(r["points_2nd"]),
-            "points_3rd": _format_points(r["points_3rd"]),
-            "status": r["status"],
-            "event_date": r["event_date"] or "",
-            "event_time": r["event_time"] or "",
-            "venue": r["venue"] or "",
-            "scheduled_at": r["scheduled_at"] or "",
-            "schedule_display": format_schedule(r["event_date"], r["event_time"], r["scheduled_at"]),
-            "description": r["description"] or "",
-            "participant_count": int(r["team_count"] or 0) if r["entry_type"] == "team" else int(r["cand_count"] or 0),
-            "participant_ids": participant_ids_map.get(r["id"], []),
-            "team_ids": team_ids_map.get(r["id"], []),
-            "result_count": int(r["result_count"] or 0),
-            "published_count": int(r["published_count"] or 0),
-            "created_at": r["created_at"],
-            "updated_at": r["updated_at"],
-        }
-        for r in rows
-    ]
+    result_list = []
+    for r in rows:
+        is_marathon = (r["name"] or "").strip().lower() == "marathon"
+        p1 = 5 if is_marathon else _format_points(r["points_1st"])
+        p2 = 4 if is_marathon else _format_points(r["points_2nd"])
+        p3 = 3 if is_marathon else _format_points(r["points_3rd"])
+        result_list.append(
+            {
+                "id": r["id"],
+                "name": r["name"],
+                "category_id": r["category_id"],
+                "category_name": r["category_name"],
+                "entry_type": r["entry_type"],
+                "max_per_team": int(r["max_per_team"] or 0),
+                "max_per_team_override": int(r["max_per_team_override"]) if r["max_per_team_override"] is not None else None,
+                "max_positions": 5 if is_marathon else 3,
+                "points_1st": p1,
+                "points_2nd": p2,
+                "points_3rd": p3,
+                "points_4th": 2 if is_marathon else 0,
+                "points_5th": 1 if is_marathon else 0,
+                "status": r["status"],
+                "event_date": r["event_date"] or "",
+                "event_time": r["event_time"] or "",
+                "venue": r["venue"] or "",
+                "scheduled_at": r["scheduled_at"] or "",
+                "schedule_display": format_schedule(r["event_date"], r["event_time"], r["scheduled_at"]),
+                "description": r["description"] or "",
+                "participant_count": int(r["team_count"] or 0) if r["entry_type"] == "team" else int(r["cand_count"] or 0),
+                "participant_ids": participant_ids_map.get(r["id"], []),
+                "team_ids": team_ids_map.get(r["id"], []),
+                "result_count": int(r["result_count"] or 0),
+                "published_count": int(r["published_count"] or 0),
+                "created_at": r["created_at"],
+                "updated_at": r["updated_at"],
+            }
+        )
+    return result_list
 
 
 def get_categories() -> list[dict]:

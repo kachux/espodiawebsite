@@ -1516,10 +1516,12 @@
       { pos: 1, label: "1st Place — Gold", cls: "pos-1" },
       { pos: 2, label: "2nd Place — Silver", cls: "pos-2" },
       { pos: 3, label: "3rd Place — Bronze", cls: "pos-3" },
+      { pos: 4, label: "4th Place (Marathon)", cls: "" },
+      { pos: 5, label: "5th Place (Marathon)", cls: "" },
     ];
 
     openCrudModal({
-      title: existingGroup ? `Edit Result — ${existingGroup.programme_name}` : "Publish Programme Result (1st, 2nd & 3rd)",
+      title: existingGroup ? `Edit Result — ${existingGroup.programme_name}` : "Publish Programme Result",
       submitLabel: existingGroup ? "Update Result" : "Save Result",
       wide: true,
       bodyHtml: `
@@ -1571,7 +1573,9 @@
         const isTeam = progObj?.entry_type === "team";
 
         const entries = [];
-        [1, 2, 3].forEach((pos) => {
+        [1, 2, 3, 4, 5].forEach((pos) => {
+          const slotEl = document.querySelector(`.podium-slot-card[data-pos="${pos}"]`);
+          if (slotEl && slotEl.style.display === "none") return;
           const whoVal = document.getElementById(`rs-who-${pos}`).value;
           if (!whoVal) return;
           const ptsVal = document.getElementById(`rs-pts-${pos}`).value;
@@ -1631,6 +1635,7 @@
       const prog = state.programmes.find((p) => String(p.id) === String(progSel.value));
       if (!prog) return;
       const isTeam = prog.entry_type === "team";
+      const isMarathon = (prog.name || "").trim().toLowerCase() === "marathon" || Number(prog.max_positions || 3) >= 5;
       const pSet = new Set((prog.participant_ids || []).map((id) => Number(id)));
       const registered = state.candidates.filter((c) => pSet.has(Number(c.id)));
 
@@ -1638,22 +1643,41 @@
         banner.innerHTML = `<span class="tag tag-warning">Team Event (${esc(prog.category_name)}: ${esc(prog.points_1st)} / ${esc(prog.points_2nd)} / ${esc(prog.points_3rd)} pts) — No candidate registration required</span>`;
         crudSubmit.disabled = false;
       } else if (registered.length) {
-        banner.innerHTML = `<span class="tag tag-accent">Individual Event (${esc(prog.points_1st)} / ${esc(prog.points_2nd)} / ${esc(prog.points_3rd)} pts) — ${registered.length} registered candidate(s) available</span>`;
+        const ptsText = isMarathon
+          ? `${esc(prog.points_1st)} / ${esc(prog.points_2nd)} / ${esc(prog.points_3rd)} / ${esc(prog.points_4th ?? 2)} / ${esc(prog.points_5th ?? 1)} pts (1st–5th)`
+          : `${esc(prog.points_1st)} / ${esc(prog.points_2nd)} / ${esc(prog.points_3rd)} pts`;
+        banner.innerHTML = `<span class="tag tag-accent">Individual Event (${ptsText}) — ${registered.length} registered candidate(s) available</span>`;
         crudSubmit.disabled = false;
       } else {
         banner.innerHTML = `<span class="tag" style="border-color:rgba(240,39,52,0.45);background:rgba(240,39,52,0.12);color:#ff8a92;">No candidates registered for this programme yet. Register candidates under Manage Programmes → Participants (max ${esc(prog.max_per_team || 3)} per team).</span>`;
         crudSubmit.disabled = true;
       }
 
-      [1, 2, 3].forEach((pos) => {
+      [1, 2, 3, 4, 5].forEach((pos) => {
+        const slotEl = document.querySelector(`.podium-slot-card[data-pos="${pos}"]`);
+        const showSlot = pos <= 3 || isMarathon;
+        if (slotEl) slotEl.style.display = showSlot ? "" : "none";
+
         const whoLbl = document.getElementById(`rs-who-lbl-${pos}`);
         const whoSel = document.getElementById(`rs-who-${pos}`);
         const ptsEl = document.getElementById(`rs-pts-${pos}`);
         const noteEl = document.getElementById(`rs-note-${pos}`);
         const hintEl = document.getElementById(`rs-slot-hint-${pos}`);
+        if (!showSlot) {
+          if (whoSel) whoSel.value = "";
+          return;
+        }
         const ex = useExisting ? existingByPos[pos] : null;
         const defaultPts =
-          pos === 1 ? prog.points_1st : pos === 2 ? prog.points_2nd : prog.points_3rd;
+          pos === 1
+            ? prog.points_1st
+            : pos === 2
+              ? prog.points_2nd
+              : pos === 3
+                ? prog.points_3rd
+                : pos === 4
+                  ? (prog.points_4th ?? 2)
+                  : (prog.points_5th ?? 1);
 
         if (whoLbl) whoLbl.textContent = isTeam ? "Team" : "Registered Candidate";
         if (hintEl) hintEl.textContent = `Default: ${defaultPts} pts`;
