@@ -265,10 +265,11 @@ def get_grouped_results(
     return grouped_list
 
 
-def get_leaderboard() -> list[dict]:
-    """Compute official Championship Table purely from published results."""
+def get_leaderboard(include_drafts: bool = False) -> list[dict]:
+    """Compute Championship Table from published results (or include drafts for admin preview)."""
+    pub_clause = "" if include_drafts else "AND r.is_published = 1"
     rows = get_db().execute(
-        """
+        f"""
         SELECT
             t.id AS team_id,
             t.name AS team_name,
@@ -277,10 +278,12 @@ def get_leaderboard() -> list[dict]:
             SUM(CASE WHEN r.position = 2 THEN 1 ELSE 0 END) AS silver,
             SUM(CASE WHEN r.position = 3 THEN 1 ELSE 0 END) AS bronze,
             COALESCE(SUM(r.points), 0) AS total_points,
+            COALESCE(SUM(CASE WHEN r.is_published = 1 THEN r.points ELSE 0 END), 0) AS published_points,
+            COALESCE(SUM(CASE WHEN r.is_published = 0 THEN r.points ELSE 0 END), 0) AS draft_points,
             COUNT(r.id) AS total_results,
             COUNT(DISTINCT r.candidate_id) AS scoring_candidates
         FROM teams t
-        INNER JOIN results r ON r.team_id = t.id AND r.is_published = 1
+        INNER JOIN results r ON r.team_id = t.id {pub_clause}
         GROUP BY t.id, t.name, t.short_code
         ORDER BY total_points DESC, gold DESC, silver DESC, bronze DESC, t.name ASC
         """
@@ -298,6 +301,8 @@ def get_leaderboard() -> list[dict]:
                 "silver": int(row["silver"] or 0),
                 "bronze": int(row["bronze"] or 0),
                 "total_points": _format_points(row["total_points"]),
+                "published_points": _format_points(row["published_points"]),
+                "draft_points": _format_points(row["draft_points"]),
                 "total_results": int(row["total_results"] or 0),
                 "scoring_candidates": int(row["scoring_candidates"] or 0),
             }
@@ -323,11 +328,13 @@ def _achievement_summary(gold: int, silver: int, bronze: int, wins: list[str]) -
     return " · ".join(parts) if parts else "Published Scorer"
 
 
-def get_top_performers(limit: int = 12) -> list[dict]:
+def get_top_performers(limit: int = 12, include_drafts: bool = False) -> list[dict]:
     limit = max(1, min(50, limit))
     db = get_db()
+    pub_join = "" if include_drafts else "AND r.is_published = 1"
+    pub_where = "" if include_drafts else "r.is_published = 1 AND "
     rows = db.execute(
-        """
+        f"""
         SELECT
             c.id AS candidate_id,
             c.full_name AS candidate_name,
@@ -344,7 +351,7 @@ def get_top_performers(limit: int = 12) -> list[dict]:
         FROM candidates c
         INNER JOIN teams t ON t.id = c.team_id
         LEFT JOIN programme_categories pc ON pc.id = c.category_id
-        INNER JOIN results r ON r.candidate_id = c.id AND r.is_published = 1
+        INNER JOIN results r ON r.candidate_id = c.id {pub_join}
         INNER JOIN programmes p ON p.id = r.programme_id
         LEFT JOIN programme_categories ppc ON ppc.id = p.category_id
         WHERE COALESCE(ppc.entry_type, 'individual') = 'individual'
@@ -367,8 +374,7 @@ def get_top_performers(limit: int = 12) -> list[dict]:
         FROM results r
         INNER JOIN programmes p ON p.id = r.programme_id
         LEFT JOIN programme_categories ppc ON ppc.id = p.category_id
-        WHERE r.is_published = 1
-          AND COALESCE(ppc.entry_type, 'individual') = 'individual'
+        WHERE {pub_where}COALESCE(ppc.entry_type, 'individual') = 'individual'
           AND r.candidate_id IN ({placeholders})
         ORDER BY r.position ASC, r.points DESC
         """,
@@ -757,9 +763,10 @@ def get_candidate_detail(candidate_id: int) -> Optional[dict]:
     }
 
 
-def get_teams_with_stats() -> list[dict]:
+def get_teams_with_stats(include_drafts: bool = False) -> list[dict]:
+    cond = "1=1" if include_drafts else "r.is_published = 1"
     rows = get_db().execute(
-        """
+        f"""
         SELECT
             t.id,
             t.name,
@@ -768,10 +775,12 @@ def get_teams_with_stats() -> list[dict]:
             t.created_at,
             t.updated_at,
             (SELECT COUNT(*) FROM candidates c WHERE c.team_id = t.id) AS member_count,
-            COALESCE(SUM(CASE WHEN r.is_published = 1 AND r.position = 1 THEN 1 ELSE 0 END), 0) AS gold,
-            COALESCE(SUM(CASE WHEN r.is_published = 1 AND r.position = 2 THEN 1 ELSE 0 END), 0) AS silver,
-            COALESCE(SUM(CASE WHEN r.is_published = 1 AND r.position = 3 THEN 1 ELSE 0 END), 0) AS bronze,
-            COALESCE(SUM(CASE WHEN r.is_published = 1 THEN r.points ELSE 0 END), 0) AS total_points,
+            COALESCE(SUM(CASE WHEN {cond} AND r.position = 1 THEN 1 ELSE 0 END), 0) AS gold,
+            COALESCE(SUM(CASE WHEN {cond} AND r.position = 2 THEN 1 ELSE 0 END), 0) AS silver,
+            COALESCE(SUM(CASE WHEN {cond} AND r.position = 3 THEN 1 ELSE 0 END), 0) AS bronze,
+            COALESCE(SUM(CASE WHEN {cond} THEN r.points ELSE 0 END), 0) AS total_points,
+            COALESCE(SUM(CASE WHEN r.is_published = 1 THEN r.points ELSE 0 END), 0) AS published_points,
+            COALESCE(SUM(CASE WHEN r.is_published = 0 THEN r.points ELSE 0 END), 0) AS draft_points,
             SUM(CASE WHEN r.is_published = 1 THEN 1 ELSE 0 END) AS published_results
         FROM teams t
         LEFT JOIN results r ON r.team_id = t.id
@@ -790,6 +799,8 @@ def get_teams_with_stats() -> list[dict]:
             "silver": int(r["silver"] or 0),
             "bronze": int(r["bronze"] or 0),
             "total_points": _format_points(r["total_points"]),
+            "published_points": _format_points(r["published_points"]),
+            "draft_points": _format_points(r["draft_points"]),
             "published_results": int(r["published_results"] or 0),
             "created_at": r["created_at"],
             "updated_at": r["updated_at"],

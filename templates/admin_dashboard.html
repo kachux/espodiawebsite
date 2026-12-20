@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v=7" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}?v=7" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}?v=9" />
 </head>
 <body class="admin-body">
   <div class="sidebar-scrim" id="sidebar-scrim"></div>
@@ -207,6 +207,13 @@
         <section class="admin-panel" id="panel-results">
           <div class="panel-card">
             <div class="panel-card-head">
+              <h2 class="panel-card-title">Team Total Marks (Admin View — Published + Draft Updates)</h2>
+              <span class="tag tag-warning">Draft results stay hidden from public until published</span>
+            </div>
+            <div class="panel-card-body" id="adm-results-totals-strip"></div>
+          </div>
+          <div class="panel-card">
+            <div class="panel-card-head">
               <div class="toolbar">
                 <input type="search" class="input" id="adm-res-search" placeholder="Search results..." />
                 <select class="select" id="adm-res-prog-filter"><option value="">All Programmes</option></select>
@@ -222,14 +229,14 @@
         <section class="admin-panel" id="panel-leaderboard">
           <div class="panel-card">
             <div class="panel-card-head">
-              <h2 class="panel-card-title">The Championship Table (Live Preview)</h2>
+              <h2 class="panel-card-title">The Championship Table (Admin Preview — Includes Drafts)</h2>
               <button type="button" class="btn btn-ghost btn-sm" id="refresh-lb-btn">Refresh</button>
             </div>
             <div class="panel-card-body" id="adm-leaderboard-view"></div>
           </div>
           <div class="panel-card">
             <div class="panel-card-head">
-              <h2 class="panel-card-title">Espodia Top Performers</h2>
+              <h2 class="panel-card-title">Espodia Top Performers (Includes Drafts)</h2>
             </div>
             <div class="panel-card-body" id="adm-toppers-view"></div>
           </div>
@@ -428,6 +435,6 @@
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <script src="{{ url_for('static', filename='js/common.js') }}?v=7"></script>
-  <script src="{{ url_for('static', filename='js/admin.js') }}?v=8"></script>
+  <script src="{{ url_for('static', filename='js/admin.js') }}?v=9"></script>
 </body>
 </html>

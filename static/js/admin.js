@@ -315,7 +315,10 @@
                 <td><span class="tag">${esc(t.short_code || "—")}</span></td>
                 <td>${esc(t.member_count)}</td>
                 <td>${esc(t.gold)} / ${esc(t.silver)} / ${esc(t.bronze)}</td>
-                <td class="font-num text-accent">${esc(t.total_points)}</td>
+                <td>
+                  <strong class="font-num text-accent">${esc(t.total_points)}</strong>
+                  ${t.draft_points > 0 ? `<div class="text-muted" style="font-size:11px;">Pub ${esc(t.published_points)} · Draft +${esc(t.draft_points)}</div>` : ""}
+                </td>
                 <td>
                   <div class="row-actions">
                     <button type="button" class="icon-btn" data-pw-team="${esc(t.id)}">Password</button>
@@ -1210,6 +1213,39 @@
   document.getElementById("adm-cand-cat-filter").addEventListener("change", loadCandidates);
 
   /* -------------------- RESULTS & LIVE WALL -------------------- */
+  function renderResultsTotals(teams) {
+    const strip = document.getElementById("adm-results-totals-strip");
+    if (!strip) return;
+    if (!teams || !teams.length) {
+      strip.innerHTML = `<p class="text-muted" style="margin:0;font-size:13px;">No teams added yet.</p>`;
+      return;
+    }
+    const sorted = teams.slice().sort((a, b) => Number(b.total_points) - Number(a.total_points));
+    strip.innerHTML = `
+      <div class="adm-totals-grid">
+        ${sorted
+          .map(
+            (t, idx) => `
+            <div class="adm-total-card ${idx === 0 && t.total_points > 0 ? "lead" : ""}">
+              <div class="adm-total-head">
+                <span class="adm-total-name">#${idx + 1} ${esc(t.name)}</span>
+                <span class="tag">${esc(t.short_code || "TEAM")}</span>
+              </div>
+              <div class="adm-total-pts">${esc(t.total_points)} <span style="font-size:12px;font-weight:700;color:var(--text-muted);">PTS</span></div>
+              <div class="adm-total-sub">
+                <span>Public: <strong>${esc(t.published_points ?? t.total_points)}</strong>${
+                  t.draft_points > 0 ? ` · <span style="color:var(--warning);">Draft: +${esc(t.draft_points)}</span>` : ""
+                }</span>
+                <span>G ${esc(t.gold)} · S ${esc(t.silver)} · B ${esc(t.bronze)}</span>
+              </div>
+            </div>
+          `
+          )
+          .join("")}
+      </div>
+    `;
+  }
+
   async function loadResults() {
     const params = new URLSearchParams();
     const q = document.getElementById("adm-res-search").value.trim();
@@ -1222,6 +1258,8 @@
     const data = await api(`/api/admin/results?${params.toString()}`);
     state.results = data.results || [];
     state.resultGroups = data.groups || [];
+    if (data.teams) state.teams = data.teams;
+    renderResultsTotals(state.teams);
     renderResultsTable("adm-results-table", state.resultGroups);
     renderLiveWallAdmin(data.live_wall || [], state.resultGroups);
   }
@@ -1269,7 +1307,7 @@
                   <td>${
                     isPub
                       ? `<span class="tag tag-success">Published</span>`
-                      : `<span class="tag tag-warning">Draft</span>`
+                      : `<span class="tag tag-warning">Draft (Admin Only)</span>`
                   }</td>
                   <td>
                     <div class="row-actions">
@@ -1299,9 +1337,11 @@
           });
           state.results = data.results || [];
           state.resultGroups = data.groups || [];
+          if (data.teams) state.teams = data.teams;
+          renderResultsTotals(state.teams);
           renderResultsTable("adm-results-table", state.resultGroups);
           renderLiveWallAdmin(data.live_wall || [], state.resultGroups);
-          toast(is_published ? "Result (1st, 2nd & 3rd) published together." : "Result unpublished.", "success");
+          toast(is_published ? "Result published! Now visible to everyone." : "Unpublished — now hidden in Admin only.", "success");
         } catch (err) {
           toast(err.message, "error");
         }
@@ -1328,6 +1368,8 @@
           });
           state.results = data.results || [];
           state.resultGroups = data.groups || [];
+          if (data.teams) state.teams = data.teams;
+          renderResultsTotals(state.teams);
           renderResultsTable("adm-results-table", state.resultGroups);
           renderLiveWallAdmin(data.live_wall || [], state.resultGroups);
           toast("Result deleted.", "success");
@@ -1376,7 +1418,7 @@
       existingByPos[e.position] = e;
     });
 
-    const isPubDefault = existingGroup ? Boolean(existingGroup.is_published) : true;
+    const isPubDefault = existingGroup ? Boolean(existingGroup.is_published) : false;
 
     const slotMeta = [
       { pos: 1, label: "1st Place — Gold", cls: "pos-1" },
@@ -1427,7 +1469,7 @@
         <div style="margin-top:16px;">
           <label class="checkbox-row">
             <input type="checkbox" id="rs-publish-all" ${isPubDefault ? "checked" : ""} />
-            <span><strong>Publish 1st, 2nd &amp; 3rd together as one result</strong> — updates Live Wall, Results, Leaderboard &amp; Toppers</span>
+            <span><strong>Publish to everyone now</strong> — leave unchecked to save in Admin only (with updated total marks) until you click Publish</span>
           </label>
         </div>
       `,
@@ -1477,12 +1519,14 @@
         });
         state.results = data.results || [];
         state.resultGroups = data.groups || [];
+        if (data.teams) state.teams = data.teams;
+        renderResultsTotals(state.teams);
         renderResultsTable("adm-results-table", state.resultGroups);
         renderLiveWallAdmin(data.live_wall || [], state.resultGroups);
         toast(
           isPub
-            ? `Published ${progObj?.name || "programme"} result (${entries.length} position(s) together)!`
-            : `Saved ${progObj?.name || "programme"} result as draft.`,
+            ? `Published ${progObj?.name || "programme"} result — now visible to everyone!`
+            : `Saved ${progObj?.name || "programme"} in Admin only (total marks updated). Click Publish when ready for everyone.`,
           "success"
         );
       },

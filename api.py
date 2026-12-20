@@ -658,7 +658,9 @@ def admin_overview():
             "settings": get_public_settings(),
             "recent_results": get_results(published_only=False)[:8],
             "recent_groups": get_grouped_results(published_only=False)[:6],
-            "leaderboard": get_leaderboard(),
+            "leaderboard": get_leaderboard(include_drafts=True),
+            "leaderboard_public": get_leaderboard(include_drafts=False),
+            "teams": get_teams_with_stats(include_drafts=True),
             "live_wall": get_live_wall(10),
         }
     )
@@ -821,7 +823,7 @@ def admin_delete_category(category_id: int):
 @api_bp.get("/admin/teams")
 @admin_api_required
 def admin_list_teams():
-    return jsonify({"teams": get_teams_with_stats()})
+    return jsonify({"teams": get_teams_with_stats(include_drafts=True)})
 
 
 @api_bp.post("/admin/teams")
@@ -844,7 +846,7 @@ def admin_create_team():
     except sqlite3.IntegrityError:
         return jsonify({"error": "A team with this name already exists."}), 409
 
-    return jsonify({"ok": True, "id": cur.lastrowid, "teams": get_teams_with_stats()}), 201
+    return jsonify({"ok": True, "id": cur.lastrowid, "teams": get_teams_with_stats(include_drafts=True)}), 201
 
 
 @api_bp.put("/admin/teams/<int:team_id>")
@@ -869,7 +871,7 @@ def admin_update_team(team_id: int):
     except sqlite3.IntegrityError:
         return jsonify({"error": "Another team already uses this name."}), 409
 
-    return jsonify({"ok": True, "teams": get_teams_with_stats()})
+    return jsonify({"ok": True, "teams": get_teams_with_stats(include_drafts=True)})
 
 
 @api_bp.put("/admin/teams/<int:team_id>/password")
@@ -917,7 +919,7 @@ def admin_update_team_password(team_id: int):
         {
             "ok": True,
             "message": f"Registration password updated for {target['name']}.",
-            "teams": get_teams_with_stats(),
+            "teams": get_teams_with_stats(include_drafts=True),
         }
     )
 
@@ -952,7 +954,7 @@ def admin_delete_team(team_id: int):
 
     db.execute("DELETE FROM teams WHERE id = ?", (team_id,))
     db.commit()
-    return jsonify({"ok": True, "teams": get_teams_with_stats()})
+    return jsonify({"ok": True, "teams": get_teams_with_stats(include_drafts=True)})
 
 
 # ---------------------------------------------------------------------------
@@ -1503,6 +1505,9 @@ def admin_list_results():
                 position=position,
                 search=search,
             ),
+            "teams": get_teams_with_stats(include_drafts=True),
+            "leaderboard_preview": get_leaderboard(include_drafts=True),
+            "leaderboard_public": get_leaderboard(include_drafts=False),
             "live_wall": get_live_wall(10),
         }
     )
@@ -1630,8 +1635,12 @@ def admin_save_result_batch():
             {
                 "ok": True,
                 "saved_count": len(clean_entries),
+                "is_published": bool(is_published),
                 "results": get_results(published_only=False),
                 "groups": get_grouped_results(published_only=False),
+                "teams": get_teams_with_stats(include_drafts=True),
+                "leaderboard_preview": get_leaderboard(include_drafts=True),
+                "leaderboard_public": get_leaderboard(include_drafts=False),
                 "live_wall": get_live_wall(10),
                 "stats": get_stats(include_drafts=True),
             }
@@ -1671,6 +1680,9 @@ def admin_toggle_programme_result_publish(programme_id: int):
             "is_published": bool(target),
             "results": get_results(published_only=False),
             "groups": get_grouped_results(published_only=False),
+            "teams": get_teams_with_stats(include_drafts=True),
+            "leaderboard_preview": get_leaderboard(include_drafts=True),
+            "leaderboard_public": get_leaderboard(include_drafts=False),
             "live_wall": get_live_wall(10),
             "stats": get_stats(include_drafts=True),
         }
@@ -1691,6 +1703,9 @@ def admin_delete_programme_result(programme_id: int):
             "ok": True,
             "results": get_results(published_only=False),
             "groups": get_grouped_results(published_only=False),
+            "teams": get_teams_with_stats(include_drafts=True),
+            "leaderboard_preview": get_leaderboard(include_drafts=True),
+            "leaderboard_public": get_leaderboard(include_drafts=False),
             "live_wall": get_live_wall(10),
             "stats": get_stats(include_drafts=True),
         }
@@ -1969,8 +1984,11 @@ def admin_delete_result(result_id: int):
 def admin_leaderboard():
     return jsonify(
         {
-            "leaderboard": get_leaderboard(),
-            "top_performers": get_top_performers(12),
+            "leaderboard": get_leaderboard(include_drafts=True),
+            "leaderboard_public": get_leaderboard(include_drafts=False),
+            "teams": get_teams_with_stats(include_drafts=True),
+            "top_performers": get_top_performers(12, include_drafts=True),
+            "top_performers_public": get_top_performers(12, include_drafts=False),
         }
     )
 
