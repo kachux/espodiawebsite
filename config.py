@@ -87,6 +87,9 @@ def _load_or_create_secret_key() -> str:
     return generated
 
 
+from urllib.parse import quote_plus
+
+
 def _normalize_database_url(raw: str) -> str:
     url = (raw or "").strip()
     if url.startswith("postgres://"):
@@ -94,12 +97,32 @@ def _normalize_database_url(raw: str) -> str:
     return url
 
 
-DATABASE_URL = _normalize_database_url(
-    os.environ.get("DATABASE_URL")
-    or os.environ.get("POSTGRES_URL")
-    or os.environ.get("POSTGRES_URL_NON_POOLING")
-    or ""
-)
+def _resolve_database_url() -> str:
+    for var in (
+        "DATABASE_URL",
+        "POSTGRES_URL",
+        "POSTGRES_URL_NON_POOLING",
+        "STORAGE_DATABASE_URL",
+        "STORAGE_POSTGRES_URL",
+        "STORAGE_POSTGRES_URL_NON_POOLING",
+    ):
+        val = _normalize_database_url(os.environ.get(var, ""))
+        if val:
+            return val
+
+    host = os.environ.get("PGHOST") or os.environ.get("POSTGRES_HOST") or ""
+    user = os.environ.get("PGUSER") or os.environ.get("POSTGRES_USER") or ""
+    password = os.environ.get("PGPASSWORD") or os.environ.get("POSTGRES_PASSWORD") or ""
+    dbname = os.environ.get("PGDATABASE") or os.environ.get("POSTGRES_DATABASE") or ""
+    if host and user and password and dbname:
+        return (
+            f"postgresql://{quote_plus(user)}:{quote_plus(password)}@{host}/{quote_plus(dbname)}"
+            "?sslmode=require"
+        )
+    return ""
+
+
+DATABASE_URL = _resolve_database_url()
 
 
 class Config:

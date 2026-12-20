@@ -2173,3 +2173,229 @@ def admin_delete_gallery_image(image_id: int):
         pass
 
     return jsonify({"ok": True, "images": get_gallery_images()})
+
+
+@api_bp.post("/admin/import-snapshot")
+@admin_api_required
+def admin_import_snapshot():
+    """Idempotently import categories, teams, candidates, programmes, and optional game/entry state."""
+    data = _json_body()
+    db = get_db()
+    now = utc_now_iso()
+
+    counts = {
+        "categories": 0,
+        "teams": 0,
+        "candidates": 0,
+        "programmes": 0,
+        "programme_participants": 0,
+        "programme_teams": 0,
+        "captain_slaps": 0,
+        "runner_scores": 0,
+    }
+
+    try:
+        # 1. Categories
+        for item in data.get("categories") or []:
+            if not isinstance(item, dict):
+                continue
+            name = _clean_text(item.get("name"), 80)
+            if not name:
+                continue
+            entry_type = _clean_text(item.get("entry_type"), 20).lower()
+            if entry_type not in ("individual", "team"):
+                entry_type = "individual"
+            max_per_team = _parse_int(item.get("max_per_team"))
+            if max_per_team is None or max_per_team < 0:
+                max_per_team = 1 if entry_type == "team" else 3
+            p1 = float(item.get("points_1st") if item.get("points_1st") is not None else 3)
+            p2 = float(item.get("points_2nd") if item.get("points_2nd") is not None else 2)
+            p3 = float(item.get("points_3rd") if item.get("points_3rd") is not None else 1)
+            desc = _clean_text(item.get("description"), 200)
+
+            existing = db.execute(
+                "SELECT id FROM programme_categories WHERE LOWER(name) = LOWER(?)", (name,)
+            ).fetchone()
+            if not existing:
+                db.execute(
+                    """
+                    INSERT INTO programme_categories
+                        (name, description, entry_type, max_per_team, points_1st, points_2nd, points_3rd, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (name, desc, entry_type, max_per_team, p1, p2, p3, now),
+                )
+                counts["categories"] += 1
+
+        cat_map = {
+            r["name"].lower(): r["id"]
+            for r in db.execute("SELECT id, name FROM programme_categories").fetchall()
+        }
+
+        # 2. Teams
+        for item in data.get("teams") or []:
+            if not isinstance(item, dict):
+                continue
+            name = _clean_text(item.get("name"), 80)
+            if not name:
+                continue
+            short_code = _clean_text(item.get("short_code"), 10).upper()
+            reg_pw_hash = str(item.get("reg_password_hash") or "").strip()[:300]
+
+            existing = db.execute(
+                "SELECT id, reg_password_hash FROM teams WHERE LOWER(name) = LOWER(?)", (name,)
+            ).fetchone()
+            if not existing:
+                db.execute(
+                    """
+                    INSERT INTO teams (name, short_code, reg_password_hash, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (name, short_code, reg_pw_hash, now, now),
+                )
+                counts["teams"] += 1
+            elif reg_pw_hash and not existing["reg_password_hash"]:
+                db.execute(
+                    "UPDATE teams SET reg_password_hash = ?, updated_at = ? WHERE id = ?",
+                    (reg_pw_hash, now, existing["id"]),
+                )
+
+        team_map = {
+            r["name"].lower(): r["id"]
+            for r in db.execute("SELECT id, name FROM teams").fetchall()
+        }
+
+        # 3. Candidates
+        for item in data.get("candidates") or []:
+            if not isinstance(item, dict):
+                continue
+            full_name = _clean_text(item.get("full_name"), 120)
+            reg_no = _clean_text(item.get("reg_no"), 40)
+            tname = _clean_text(item.get("team_name"), 80).lower()
+            cname = _clean_text(item.get("category_name"), 80).lower()
+            notes = _clean_text(item.get("notes"), 240)
+            team_id = team_map.get(tname)
+            if not full_name or not reg_no or not team_id:
+                continue
+            cat_id = cat_map.get(cname) if cname else None
+
+            existing = db.execute(
+                "SELECT id FROM candidates WHERE LOWER(reg_no) = LOWER(?)", (reg_no,)
+            ).fetchone()
+            if not existing:
+                db.execute(
+                    """
+                    INSERT INTO candidates (full_name, reg_no, team_id, category_id, notes, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (full_name, reg_no, team_id, cat_id, notes, now, now),
+                )
+                counts["candidates"] += 1
+
+        cand_map = {
+            r["reg_no"].lower(): r["id"]
+            for r in db.execute("SELECT id, reg_no FROM candidates").fetchall()
+        }
+
+        # 4. Programmes
+        for item in data.get("programmes") or []:
+            if not isinstance(item, dict):
+                continue
+            name = _clean_text(item.get("name"), 120)
+            if not name:
+                continue
+            cname = _clean_text(item.get("category_name"), 80).lower()
+            cat_id = cat_map.get(cname) if cname else None
+            status = _clean_text(item.get("status"), 20).lower()
+            if status not in ("upcoming", "live", "completed"):
+                status = "upcoming"
+            event_date = _clean_text(item.get("event_date"), 20)
+            event_time = _clean_text(item.get("event_time"), 20)
+            venue = _clean_text(item.get("venue"), 120)
+            scheduled_at = _clean_text(item.get("scheduled_at"), 60) or format_schedule(event_date, event_time)
+            desc = _clean_text(item.get("description"), 400)
+
+            existing = db.execute(
+                "SELECT id FROM programmes WHERE LOWER(name) = LOWER(?)", (name,)
+            ).fetchone()
+            if not existing:
+                db.execute(
+                    """
+                    INSERT INTO programmes
+                        (name, category_id, status, event_date, event_time, venue, scheduled_at, description, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (name, cat_id, status, event_date, event_time, venue, scheduled_at, desc, now, now),
+                )
+                counts["programmes"] += 1
+
+        prog_map = {
+            r["name"].lower(): r["id"]
+            for r in db.execute("SELECT id, name FROM programmes").fetchall()
+        }
+
+        # 5. Optional programme_participants
+        for item in data.get("programme_participants") or []:
+            if not isinstance(item, dict):
+                continue
+            pid = prog_map.get(_clean_text(item.get("programme_name"), 120).lower())
+            cid = cand_map.get(_clean_text(item.get("reg_no"), 40).lower())
+            if pid and cid:
+                db.execute(
+                    "INSERT OR IGNORE INTO programme_participants (programme_id, candidate_id, created_at) VALUES (?, ?, ?)",
+                    (pid, cid, now),
+                )
+                counts["programme_participants"] += 1
+
+        # 6. Optional programme_teams
+        for item in data.get("programme_teams") or []:
+            if not isinstance(item, dict):
+                continue
+            pid = prog_map.get(_clean_text(item.get("programme_name"), 120).lower())
+            tid = team_map.get(_clean_text(item.get("team_name"), 80).lower())
+            if pid and tid:
+                db.execute(
+                    "INSERT OR IGNORE INTO programme_teams (programme_id, team_id, created_at) VALUES (?, ?, ?)",
+                    (pid, tid, now),
+                )
+                counts["programme_teams"] += 1
+
+        # 7. Optional captain_slaps
+        for item in data.get("captain_slaps") or []:
+            if not isinstance(item, dict):
+                continue
+            slug = _clean_text(item.get("slug"), 32).lower()
+            slap_count = max(0, _parse_int(item.get("slap_count")) or 0)
+            if slug:
+                db.execute(
+                    "UPDATE captain_slaps SET slap_count = ?, updated_at = ? WHERE slug = ? AND slap_count < ?",
+                    (slap_count, now, slug, slap_count),
+                )
+                counts["captain_slaps"] += 1
+
+        # 8. Optional runner_scores
+        for item in data.get("runner_scores") or []:
+            if not isinstance(item, dict):
+                continue
+            pname = _clean_text(item.get("player_name"), 36)
+            hs = max(0, _parse_int(item.get("high_score")) or 0)
+            gp = max(1, _parse_int(item.get("games_played")) or 1)
+            if pname:
+                existing = db.execute(
+                    "SELECT id, high_score FROM runner_scores WHERE LOWER(player_name) = LOWER(?)",
+                    (pname,),
+                ).fetchone()
+                if not existing:
+                    db.execute(
+                        "INSERT INTO runner_scores (player_name, high_score, games_played, updated_at) VALUES (?, ?, ?, ?)",
+                        (pname, hs, gp, now),
+                    )
+                    counts["runner_scores"] += 1
+
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        current_app.logger.exception("Snapshot import failed: %s", exc)
+        return jsonify({"error": f"Snapshot import failed: {exc}"}), 500
+
+    return jsonify({"ok": True, "imported": counts, "stats": get_stats(include_drafts=True)})
