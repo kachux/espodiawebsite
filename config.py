@@ -87,8 +87,25 @@ def _load_or_create_secret_key() -> str:
     return generated
 
 
+def _normalize_database_url(raw: str) -> str:
+    url = (raw or "").strip()
+    if url.startswith("postgres://"):
+        return "postgresql://" + url[len("postgres://"):]
+    return url
+
+
+DATABASE_URL = _normalize_database_url(
+    os.environ.get("DATABASE_URL")
+    or os.environ.get("POSTGRES_URL")
+    or os.environ.get("POSTGRES_URL_NON_POOLING")
+    or ""
+)
+
+
 class Config:
     IS_SERVERLESS_RUNTIME = IS_SERVERLESS_RUNTIME
+    DATABASE_URL = DATABASE_URL
+    DB_BACKEND = "postgresql" if DATABASE_URL else "sqlite"
     SECRET_KEY = _load_or_create_secret_key()
     DATABASE_PATH = Path(
         os.environ.get("ESPODIA_DB_PATH", str(INSTANCE_DIR / "espodia.db"))

@@ -31,7 +31,13 @@ def create_app(test_config: dict | None = None) -> Flask:
     if test_config:
         app.config.update(test_config)
 
-    init_db(Path(app.config["DATABASE_PATH"]))
+    try:
+        init_db(
+            Path(app.config["DATABASE_PATH"]),
+            str(app.config.get("DATABASE_URL") or ""),
+        )
+    except Exception as exc:
+        app.logger.exception("Database initialization warning on startup: %s", exc)
     app.teardown_appcontext(close_db)
     app.register_blueprint(api_bp)
 

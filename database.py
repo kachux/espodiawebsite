@@ -1,11 +1,23 @@
 import os
+import re
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Any, Iterable, Optional
 
 from flask import current_app, g
 from werkzeug.security import generate_password_hash
+
+try:
+    import psycopg
+except ImportError:  # pragma: no cover - optional when running SQLite-only locally
+    psycopg = None  # type: ignore[assignment]
+
+INTEGRITY_ERRORS: tuple[type[BaseException], ...] = (
+    (sqlite3.IntegrityError, psycopg.IntegrityError)
+    if psycopg is not None
+    else (sqlite3.IntegrityError,)
+)
 
 # Default salted scrypt hash seeded on fresh database initialization.
 # Plaintext credentials are never stored in application code or client bundles.
@@ -26,12 +38,155 @@ DEFAULT_EVENT_SETTINGS = {
     "live_wall_refresh_seconds": "10",
 }
 
+DEFAULT_CAPTAINS = [
+    ("nizam", "Nizam", "Gladiators", "/static/img/captains/nizam.jpg"),
+    ("shinas", "Shinas", "Dominators", "/static/img/captains/shinas.jpg"),
+    ("nabhan", "Nabhan", "Titans", "/static/img/captains/nabhan.jpg"),
+]
+
+_INSERT_OR_IGNORE_RE = re.compile(r"^\s*INSERT\s+OR\s+IGNORE\s+INTO\s+", re.IGNORECASE)
+
 
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _connect(db_path: Path) -> sqlite3.Connection:
+def normalize_database_url(raw: str) -> str:
+    url = (raw or "").strip()
+    if url.startswith("postgres://"):
+        return "postgresql://" + url[len("postgres://"):]
+    return url
+
+
+def _translate_sql_for_pg(sql: str) -> str:
+    """Convert SQLite-flavored DML (`INSERT OR IGNORE`, `?` placeholders) for PostgreSQL."""
+    has_or_ignore = bool(_INSERT_OR_IGNORE_RE.match(sql))
+    if has_or_ignore:
+        sql = _INSERT_OR_IGNORE_RE.sub("INSERT INTO ", sql, count=1)
+
+    out: list[str] = []
+    in_single = False
+    i = 0
+    n = len(sql)
+    while i < n:
+        ch = sql[i]
+        if ch == "'":
+            out.append(ch)
+            if in_single and i + 1 < n and sql[i + 1] == "'":
+                out.append("'")
+                i += 2
+                continue
+            in_single = not in_single
+        elif not in_single and ch == "?":
+            out.append("%s")
+        elif ch == "%":
+            out.append("%%")
+        else:
+            out.append(ch)
+        i += 1
+
+    translated = "".join(out)
+    if has_or_ignore and "ON CONFLICT" not in translated.upper():
+        stripped = translated.rstrip()
+        if stripped.endswith(";"):
+            translated = stripped[:-1] + " ON CONFLICT DO NOTHING;"
+        else:
+            translated = stripped + " ON CONFLICT DO NOTHING"
+    return translated
+
+
+class _CompatRow:
+    """Row wrapper matching sqlite3.Row: supports row['col'], row[0], dict(row), and .get()."""
+
+    __slots__ = ("_cols", "_vals", "_map")
+
+    def __init__(self, cols: list[str], vals: tuple[Any, ...]):
+        self._cols = cols
+        self._vals = vals
+        self._map = {col: vals[idx] for idx, col in enumerate(cols)}
+
+    def __getitem__(self, key: Any) -> Any:
+        if isinstance(key, (int, slice)):
+            return self._vals[key]
+        return self._map[key]
+
+    def __contains__(self, key: object) -> bool:
+        return key in self._map
+
+    def __iter__(self):
+        return iter(self._vals)
+
+    def __len__(self) -> int:
+        return len(self._vals)
+
+    def keys(self) -> list[str]:
+        return self._cols
+
+    def get(self, key: str, default: Any = None) -> Any:
+        return self._map.get(key, default)
+
+
+class _PgCursor:
+    def __init__(self, cur: Any):
+        self._cur = cur
+        self._cols = [d.name for d in cur.description] if cur.description else []
+        self.rowcount = cur.rowcount
+        self.lastrowid = None
+
+    def fetchone(self) -> Optional[_CompatRow]:
+        row = self._cur.fetchone()
+        if row is None:
+            return None
+        return _CompatRow(self._cols, tuple(row))
+
+    def fetchall(self) -> list[_CompatRow]:
+        rows = self._cur.fetchall()
+        if not rows:
+            return []
+        cols = self._cols
+        return [_CompatRow(cols, tuple(r)) for r in rows]
+
+
+class _PgConnection:
+    """Thin compatibility adapter so PostgreSQL connections mirror sqlite3.Connection."""
+
+    is_postgres = True
+
+    def __init__(self, raw_conn: Any):
+        self._conn = raw_conn
+
+    def execute(self, sql: str, params: Any = None) -> _PgCursor:
+        pg_sql = _translate_sql_for_pg(sql)
+        cur = self._conn.cursor()
+        if params is None:
+            cur.execute(pg_sql)
+        else:
+            cur.execute(pg_sql, tuple(params))
+        return _PgCursor(cur)
+
+    def executemany(self, sql: str, seq_of_params: Iterable[Any]) -> None:
+        pg_sql = _translate_sql_for_pg(sql)
+        cur = self._conn.cursor()
+        cur.executemany(pg_sql, [tuple(p) for p in seq_of_params])
+
+    def executescript(self, script: str) -> None:
+        cur = self._conn.cursor()
+        for statement in script.split(";"):
+            stmt = statement.strip()
+            if stmt:
+                cur.execute(stmt)
+
+    def commit(self) -> None:
+        self._conn.commit()
+
+    def rollback(self) -> None:
+        self._conn.rollback()
+
+    def close(self) -> None:
+        self._conn.close()
+
+
+def _connect_sqlite(db_path: Path) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(db_path), timeout=15)
     conn.row_factory = sqlite3.Row
@@ -44,16 +199,52 @@ def _connect(db_path: Path) -> sqlite3.Connection:
     return conn
 
 
-def get_db() -> sqlite3.Connection:
+def _connect_postgres(database_url: str) -> _PgConnection:
+    if psycopg is None:
+        raise RuntimeError(
+            "DATABASE_URL is set, but 'psycopg' is not installed. Run: pip install \"psycopg[binary]>=3.2,<4\""
+        )
+    raw = psycopg.connect(database_url, connect_timeout=10)
+    return _PgConnection(raw)
+
+
+def _active_database_url() -> str:
+    return normalize_database_url(str(current_app.config.get("DATABASE_URL") or ""))
+
+
+def is_postgres(conn: Any) -> bool:
+    return bool(getattr(conn, "is_postgres", False))
+
+
+def insert_returning_id(db: Any, sql: str, params: Iterable[Any]) -> int:
+    """Execute an INSERT statement and return the newly created primary key ID on both backends."""
+    if is_postgres(db):
+        clean_sql = sql.rstrip().rstrip(";")
+        if "RETURNING" not in clean_sql.upper():
+            clean_sql = f"{clean_sql} RETURNING id"
+        row = db.execute(clean_sql, tuple(params)).fetchone()
+        return int(row[0]) if row is not None else 0
+    cur = db.execute(sql, tuple(params))
+    return int(cur.lastrowid)
+
+
+def get_db() -> Any:
     if "db" not in g:
-        g.db = _connect(Path(current_app.config["DATABASE_PATH"]))
+        db_url = _active_database_url()
+        if db_url:
+            g.db = _connect_postgres(db_url)
+        else:
+            g.db = _connect_sqlite(Path(current_app.config["DATABASE_PATH"]))
     return g.db
 
 
 def close_db(_error: Optional[BaseException] = None) -> None:
     db = g.pop("db", None)
     if db is not None:
-        db.close()
+        try:
+            db.close()
+        except Exception:
+            pass
 
 
 SCHEMA_SQL = """
@@ -179,7 +370,6 @@ CREATE TABLE IF NOT EXISTS runner_scores (
 );
 
 CREATE INDEX IF NOT EXISTS idx_runner_highscore ON runner_scores(high_score DESC, updated_at ASC);
-
 CREATE INDEX IF NOT EXISTS idx_gallery_created ON gallery_images(created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_candidates_team ON candidates(team_id);
 CREATE INDEX IF NOT EXISTS idx_candidates_category ON candidates(category_id);
@@ -196,13 +386,69 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_results_team_entry ON results(programme_id
 """
 
 
-def init_db(db_path: Path) -> None:
-    """Create schema and seed only admin auth/brand configuration (no sample event data)."""
-    conn = _connect(db_path)
+def _load_postgres_schema_sql() -> str:
+    schema_path = Path(__file__).resolve().parent / "database" / "schema_postgres.sql"
+    return schema_path.read_text(encoding="utf-8")
+
+
+def _seed_defaults(conn: Any) -> None:
+    now = utc_now_iso()
+    existing_hash = conn.execute(
+        "SELECT value FROM admin_settings WHERE key = ?", ("password_hash",)
+    ).fetchone()
+    if existing_hash is None:
+        env_password = os.environ.get("ESPODIA_INITIAL_ADMIN_PASSWORD")
+        pw_hash = (
+            generate_password_hash(env_password, method="scrypt")
+            if env_password
+            else _DEFAULT_INITIAL_PASSWORD_HASH
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO admin_settings (key, value, updated_at) VALUES (?, ?, ?)",
+            ("password_hash", pw_hash, now),
+        )
+
+    existing_version = conn.execute(
+        "SELECT value FROM admin_settings WHERE key = ?", ("session_version",)
+    ).fetchone()
+    if existing_version is None:
+        conn.execute(
+            "INSERT OR IGNORE INTO admin_settings (key, value, updated_at) VALUES (?, ?, ?)",
+            ("session_version", "1", now),
+        )
+
+    for key, value in DEFAULT_EVENT_SETTINGS.items():
+        conn.execute(
+            "INSERT OR IGNORE INTO admin_settings (key, value, updated_at) VALUES (?, ?, ?)",
+            (key, value, now),
+        )
+
+    for slug, dname, tname, ipath in DEFAULT_CAPTAINS:
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO captain_slaps (slug, display_name, team_name, image_path, slap_count, updated_at)
+            VALUES (?, ?, ?, ?, 0, ?)
+            """,
+            (slug, dname, tname, ipath, now),
+        )
+
+
+def _init_postgres(database_url: str) -> None:
+    conn = _connect_postgres(database_url)
+    try:
+        conn.executescript(_load_postgres_schema_sql())
+        _seed_defaults(conn)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _init_sqlite(db_path: Path) -> None:
+    conn = _connect_sqlite(db_path)
     try:
         conn.executescript(SCHEMA_SQL)
 
-        # Safe incremental migration for existing databases
+        # Safe incremental migration for existing SQLite databases
         cat_cols = {
             row["name"] for row in conn.execute("PRAGMA table_info(programme_categories)").fetchall()
         }
@@ -290,56 +536,19 @@ def init_db(db_path: Path) -> None:
             )
             conn.execute("PRAGMA foreign_keys = ON;")
 
-        now = utc_now_iso()
-
-        existing_hash = conn.execute(
-            "SELECT value FROM admin_settings WHERE key = ?", ("password_hash",)
-        ).fetchone()
-        if existing_hash is None:
-            env_password = os.environ.get("ESPODIA_INITIAL_ADMIN_PASSWORD")
-            pw_hash = (
-                generate_password_hash(env_password, method="scrypt")
-                if env_password
-                else _DEFAULT_INITIAL_PASSWORD_HASH
-            )
-            conn.execute(
-                "INSERT INTO admin_settings (key, value, updated_at) VALUES (?, ?, ?)",
-                ("password_hash", pw_hash, now),
-            )
-
-        existing_version = conn.execute(
-            "SELECT value FROM admin_settings WHERE key = ?", ("session_version",)
-        ).fetchone()
-        if existing_version is None:
-            conn.execute(
-                "INSERT INTO admin_settings (key, value, updated_at) VALUES (?, ?, ?)",
-                ("session_version", "1", now),
-            )
-
-        for key, value in DEFAULT_EVENT_SETTINGS.items():
-            conn.execute(
-                "INSERT OR IGNORE INTO admin_settings (key, value, updated_at) VALUES (?, ?, ?)",
-                (key, value, now),
-            )
-
-        # Seed the 3 team captains for the playful clicker mini-game (counts persist across reloads)
-        default_captains = [
-            ("nizam", "Nizam", "Gladiators", "/static/img/captains/nizam.jpg"),
-            ("shinas", "Shinas", "Dominators", "/static/img/captains/shinas.jpg"),
-            ("nabhan", "Nabhan", "Titans", "/static/img/captains/nabhan.jpg"),
-        ]
-        for slug, dname, tname, ipath in default_captains:
-            conn.execute(
-                """
-                INSERT OR IGNORE INTO captain_slaps (slug, display_name, team_name, image_path, slap_count, updated_at)
-                VALUES (?, ?, ?, ?, 0, ?)
-                """,
-                (slug, dname, tname, ipath, now),
-            )
-
+        _seed_defaults(conn)
         conn.commit()
     finally:
         conn.close()
+
+
+def init_db(db_path: Path, database_url: str = "") -> None:
+    """Create schema and seed only admin auth/brand configuration (no sample event data)."""
+    pg_url = normalize_database_url(database_url)
+    if pg_url:
+        _init_postgres(pg_url)
+    else:
+        _init_sqlite(db_path)
 
 
 def get_setting(key: str, default: str = "") -> str:

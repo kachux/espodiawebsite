@@ -180,7 +180,7 @@ def get_results(
     if term:
         like = f"%{term}%"
         clauses.append(
-            "(p.name LIKE ? OR COALESCE(c.full_name, '') LIKE ? OR COALESCE(c.reg_no, '') LIKE ? OR t.name LIKE ? OR COALESCE(pc.name, '') LIKE ?)"
+            "(LOWER(p.name) LIKE LOWER(?) OR LOWER(COALESCE(c.full_name, '')) LIKE LOWER(?) OR LOWER(COALESCE(c.reg_no, '')) LIKE LOWER(?) OR LOWER(t.name) LIKE LOWER(?) OR LOWER(COALESCE(pc.name, '')) LIKE LOWER(?))"
         )
         params.extend([like, like, like, like, like])
 
@@ -433,7 +433,9 @@ def get_candidates(
     term = search.strip()
     if term:
         like = f"%{term}%"
-        clauses.append("(c.full_name LIKE ? OR c.reg_no LIKE ? OR t.name LIKE ?)")
+        clauses.append(
+            "(LOWER(c.full_name) LIKE LOWER(?) OR LOWER(c.reg_no) LIKE LOWER(?) OR LOWER(t.name) LIKE LOWER(?))"
+        )
         params.extend([like, like, like])
 
     where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""

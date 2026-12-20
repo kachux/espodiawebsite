@@ -1,4 +1,3 @@
-import sqlite3
 import uuid
 from pathlib import Path
 from typing import Any, Optional
@@ -26,8 +25,11 @@ from auth import (
 )
 from database import (
     DEFAULT_EVENT_SETTINGS,
+    INTEGRITY_ERRORS,
     get_db,
     get_public_settings,
+    insert_returning_id,
+    is_postgres,
     set_setting,
     utc_now_iso,
 )
@@ -99,11 +101,12 @@ def _parse_bool(value: Any) -> bool:
 def health_check():
     """Lightweight health and database connectivity check."""
     try:
-        get_db().execute("SELECT 1").fetchone()
+        db = get_db()
+        db.execute("SELECT 1").fetchone()
         return jsonify(
             {
                 "ok": True,
-                "database": "sqlite",
+                "database": "postgresql" if is_postgres(db) else "sqlite",
                 "serverless_runtime": bool(current_app.config.get("IS_SERVERLESS_RUNTIME")),
             }
         )
@@ -767,7 +770,8 @@ def admin_create_category():
 
     db = get_db()
     try:
-        cur = db.execute(
+        new_id = insert_returning_id(
+            db,
             """
             INSERT INTO programme_categories (name, description, entry_type, max_per_team, points_1st, points_2nd, points_3rd, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -775,10 +779,11 @@ def admin_create_category():
             (name, description, entry_type, max_per_team, p1, p2, p3, utc_now_iso()),
         )
         db.commit()
-    except sqlite3.IntegrityError:
+    except INTEGRITY_ERRORS:
+        db.rollback()
         return jsonify({"error": "A category with this name already exists."}), 409
 
-    return jsonify({"ok": True, "id": cur.lastrowid, "categories": get_categories()}), 201
+    return jsonify({"ok": True, "id": new_id, "categories": get_categories()}), 201
 
 
 @api_bp.put("/admin/categories/<int:category_id>")
@@ -820,7 +825,8 @@ def admin_update_category(category_id: int):
             (name, description, entry_type, max(0, max_per_team), p1, p2, p3, category_id),
         )
         db.commit()
-    except sqlite3.IntegrityError:
+    except INTEGRITY_ERRORS:
+        db.rollback()
         return jsonify({"error": "Another category already uses this name."}), 409
 
     return jsonify({"ok": True, "categories": get_categories()})
@@ -864,15 +870,17 @@ def admin_create_team():
     now = utc_now_iso()
     db = get_db()
     try:
-        cur = db.execute(
+        new_id = insert_returning_id(
+            db,
             "INSERT INTO teams (name, short_code, created_at, updated_at) VALUES (?, ?, ?, ?)",
             (name, short_code, now, now),
         )
         db.commit()
-    except sqlite3.IntegrityError:
+    except INTEGRITY_ERRORS:
+        db.rollback()
         return jsonify({"error": "A team with this name already exists."}), 409
 
-    return jsonify({"ok": True, "id": cur.lastrowid, "teams": get_teams_with_stats(include_drafts=True)}), 201
+    return jsonify({"ok": True, "id": new_id, "teams": get_teams_with_stats(include_drafts=True)}), 201
 
 
 @api_bp.put("/admin/teams/<int:team_id>")
@@ -894,7 +902,8 @@ def admin_update_team(team_id: int):
             (name, short_code, utc_now_iso(), team_id),
         )
         db.commit()
-    except sqlite3.IntegrityError:
+    except INTEGRITY_ERRORS:
+        db.rollback()
         return jsonify({"error": "Another team already uses this name."}), 409
 
     return jsonify({"ok": True, "teams": get_teams_with_stats(include_drafts=True)})
@@ -1030,7 +1039,8 @@ def admin_create_candidate():
 
     now = utc_now_iso()
     try:
-        cur = db.execute(
+        new_id = insert_returning_id(
+            db,
             """
             INSERT INTO candidates (full_name, reg_no, team_id, category_id, notes, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -1038,10 +1048,11 @@ def admin_create_candidate():
             (full_name, reg_no, team_id, category_id, notes, now, now),
         )
         db.commit()
-    except sqlite3.IntegrityError:
+    except INTEGRITY_ERRORS:
+        db.rollback()
         return jsonify({"error": f"Registration number '{reg_no}' is already in use."}), 409
 
-    return jsonify({"ok": True, "id": cur.lastrowid, "candidates": get_candidates()}), 201
+    return jsonify({"ok": True, "id": new_id, "candidates": get_candidates()}), 201
 
 
 @api_bp.put("/admin/candidates/<int:candidate_id>")
@@ -1081,7 +1092,8 @@ def admin_update_candidate(candidate_id: int):
             (full_name, reg_no, team_id, category_id, notes, utc_now_iso(), candidate_id),
         )
         db.commit()
-    except sqlite3.IntegrityError:
+    except INTEGRITY_ERRORS:
+        db.rollback()
         return jsonify({"error": f"Registration number '{reg_no}' is already in use."}), 409
 
     return jsonify({"ok": True, "candidates": get_candidates()})
@@ -1247,7 +1259,8 @@ def admin_create_programme():
         return jsonify({"error": "Selected category does not exist."}), 400
 
     now = utc_now_iso()
-    cur = db.execute(
+    programme_id = insert_returning_id(
+        db,
         """
         INSERT INTO programmes (name, category_id, status, event_date, event_time, venue, scheduled_at, description, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -1265,7 +1278,6 @@ def admin_create_programme():
             now,
         ),
     )
-    programme_id = cur.lastrowid
     if "team_ids" in data:
         _sync_programme_teams(db, programme_id, data.get("team_ids"), now)
     if "participant_ids" in data:
@@ -1652,7 +1664,7 @@ def admin_save_result_batch():
                 (now, programme_id),
             )
         db.commit()
-    except sqlite3.IntegrityError:
+    except INTEGRITY_ERRORS:
         db.rollback()
         return jsonify({"error": "Duplicate winner entry detected. Please review 1st, 2nd, and 3rd selections."}), 409
 
@@ -1803,7 +1815,8 @@ def admin_create_result():
     now = utc_now_iso()
     published_at = now if is_published else None
     try:
-        cur = db.execute(
+        new_id = insert_returning_id(
+            db,
             """
             INSERT INTO results (
                 programme_id, candidate_id, team_id, position, points,
@@ -1825,7 +1838,8 @@ def admin_create_result():
             ),
         )
         db.commit()
-    except sqlite3.IntegrityError:
+    except INTEGRITY_ERRORS:
+        db.rollback()
         msg = (
             "This team already has a result recorded for the selected programme."
             if is_team_event
@@ -1837,7 +1851,7 @@ def admin_create_result():
         jsonify(
             {
                 "ok": True,
-                "id": cur.lastrowid,
+                "id": new_id,
                 "results": get_results(published_only=False),
                 "live_wall": get_live_wall(10),
             }
@@ -1937,7 +1951,8 @@ def admin_update_result(result_id: int):
             ),
         )
         db.commit()
-    except sqlite3.IntegrityError:
+    except INTEGRITY_ERRORS:
+        db.rollback()
         msg = (
             "This team already has another result recorded for the selected programme."
             if is_team_event
@@ -2088,14 +2103,15 @@ def admin_upload_gallery():
             skipped.append(f"{file_obj.filename} (empty file)")
             continue
 
-        cur = db.execute(
+        new_id = insert_returning_id(
+            db,
             """
             INSERT INTO gallery_images (filename, original_name, caption, created_at)
             VALUES (?, ?, ?, ?)
             """,
             (stored_name, orig_name[:120], caption, now),
         )
-        saved_ids.append(cur.lastrowid)
+        saved_ids.append(new_id)
 
     db.commit()
 
