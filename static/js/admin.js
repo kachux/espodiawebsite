@@ -1505,20 +1505,8 @@
       )
       .join("");
 
-    const existingByPos = {};
-    (existingGroup?.entries || []).forEach((e) => {
-      existingByPos[e.position] = e;
-    });
-
+    const existingEntries = existingGroup?.entries ? [...existingGroup.entries] : [];
     const isPubDefault = existingGroup ? Boolean(existingGroup.is_published) : false;
-
-    const slotMeta = [
-      { pos: 1, label: "1st Place — Gold", cls: "pos-1" },
-      { pos: 2, label: "2nd Place — Silver", cls: "pos-2" },
-      { pos: 3, label: "3rd Place — Bronze", cls: "pos-3" },
-      { pos: 4, label: "4th Place (Marathon)", cls: "" },
-      { pos: 5, label: "5th Place (Marathon)", cls: "" },
-    ];
 
     openCrudModal({
       title: existingGroup ? `Edit Result — ${existingGroup.programme_name}` : "Publish Programme Result",
@@ -1532,34 +1520,8 @@
           </div>
           <div class="field full" id="rs-mode-banner"></div>
         </div>
-        <div class="podium-form-stack" id="rs-slots">
-          ${slotMeta
-            .map(
-              (s) => `
-              <div class="podium-slot-card ${s.cls}" data-pos="${s.pos}">
-                <div class="podium-slot-head">
-                  <span class="pos-badge ${s.cls}">${esc(s.label)}</span>
-                  <span class="text-muted" style="font-size:11.5px;" id="rs-slot-hint-${s.pos}"></span>
-                </div>
-                <div class="podium-slot-grid">
-                  <div class="field">
-                    <label class="field-label" id="rs-who-lbl-${s.pos}">Winner</label>
-                    <select class="select" id="rs-who-${s.pos}"></select>
-                  </div>
-                  <div class="field">
-                    <label class="field-label">Points</label>
-                    <input type="number" min="0" step="0.5" class="input" id="rs-pts-${s.pos}" />
-                  </div>
-                  <div class="field">
-                    <label class="field-label">Note (optional)</label>
-                    <input type="text" maxlength="160" class="input" id="rs-note-${s.pos}" placeholder="e.g., Meet Record" />
-                  </div>
-                </div>
-              </div>
-            `
-            )
-            .join("")}
-        </div>
+        <div class="podium-form-stack" id="rs-slots"></div>
+        <div class="rs-add-bar" id="rs-add-bar"></div>
         <div style="margin-top:16px;">
           <label class="checkbox-row">
             <input type="checkbox" id="rs-publish-all" ${isPubDefault ? "checked" : ""} />
@@ -1573,13 +1535,12 @@
         const isTeam = progObj?.entry_type === "team";
 
         const entries = [];
-        [1, 2, 3, 4, 5].forEach((pos) => {
-          const slotEl = document.querySelector(`.podium-slot-card[data-pos="${pos}"]`);
-          if (slotEl && slotEl.style.display === "none") return;
-          const whoVal = document.getElementById(`rs-who-${pos}`).value;
+        document.querySelectorAll("#rs-slots .podium-slot-card").forEach((card) => {
+          const pos = Number(card.querySelector(".rs-row-pos")?.value || 1);
+          const whoVal = card.querySelector(".rs-row-who")?.value || "";
           if (!whoVal) return;
-          const ptsVal = document.getElementById(`rs-pts-${pos}`).value;
-          const noteVal = document.getElementById(`rs-note-${pos}`).value.trim();
+          const ptsVal = card.querySelector(".rs-row-pts")?.value ?? "";
+          const noteVal = (card.querySelector(".rs-row-note")?.value || "").trim();
           if (isTeam) {
             entries.push({
               position: pos,
@@ -1601,7 +1562,7 @@
         });
 
         if (!entries.length) {
-          throw new Error("Please select at least one winner (1st, 2nd, or 3rd).");
+          throw new Error("Please select at least one winner before saving.");
         }
 
         const isPub = document.getElementById("rs-publish-all").checked;
@@ -1630,89 +1591,186 @@
 
     const progSel = document.getElementById("rs-prog");
     const banner = document.getElementById("rs-mode-banner");
+    const slotsWrap = document.getElementById("rs-slots");
+    const addBar = document.getElementById("rs-add-bar");
 
-    function populateSlots(useExisting = false) {
+    function defaultPointsForPos(prog, pos) {
+      if (pos === 1) return prog.points_1st;
+      if (pos === 2) return prog.points_2nd;
+      if (pos === 3) return prog.points_3rd;
+      if (pos === 4) return prog.points_4th ?? 2;
+      if (pos === 5) return prog.points_5th ?? 1;
+      return 0;
+    }
+
+    function positionLabelText(pos) {
+      if (pos === 1) return "1st Place — Gold";
+      if (pos === 2) return "2nd Place — Silver";
+      if (pos === 3) return "3rd Place — Bronze";
+      if (pos === 4) return "4th Place";
+      if (pos === 5) return "5th Place";
+      return `${pos}th Place`;
+    }
+
+    function getProgrammeContext() {
       const prog = state.programmes.find((p) => String(p.id) === String(progSel.value));
-      if (!prog) return;
+      if (!prog) return null;
       const isTeam = prog.entry_type === "team";
       const isMarathon = (prog.name || "").trim().toLowerCase() === "marathon" || Number(prog.max_positions || 3) >= 5;
       const pSet = new Set((prog.participant_ids || []).map((id) => Number(id)));
       const registered = state.candidates.filter((c) => pSet.has(Number(c.id)));
+      return { prog, isTeam, isMarathon, registered };
+    }
+
+    function buildWhoOptionsHtml(ctx, selectedId = null) {
+      if (ctx.isTeam) {
+        return (
+          `<option value="">— Skip / Select Team —</option>` +
+          state.teams
+            .map(
+              (t) =>
+                `<option value="${esc(t.id)}" ${
+                  selectedId !== null && Number(selectedId) === Number(t.id) ? "selected" : ""
+                }>${esc(t.name)} (${esc(t.short_code || "TEAM")})</option>`
+            )
+            .join("")
+        );
+      }
+      if (ctx.registered.length) {
+        return (
+          `<option value="">— Skip / Select Candidate —</option>` +
+          ctx.registered
+            .map(
+              (c) =>
+                `<option value="${esc(c.id)}" ${
+                  selectedId !== null && Number(selectedId) === Number(c.id) ? "selected" : ""
+                }>${esc(c.full_name)} (${esc(c.reg_no)} · ${esc(c.team_name)})</option>`
+            )
+            .join("")
+        );
+      }
+      return `<option value="">No registered candidates</option>`;
+    }
+
+    function appendResultRow(pos, existingEntry = null) {
+      const ctx = getProgrammeContext();
+      if (!ctx) return;
+      const maxPos = ctx.isMarathon ? 5 : 3;
+      const allowedPositions = [];
+      for (let p = 1; p <= maxPos; p += 1) allowedPositions.push(p);
+      if (!allowedPositions.includes(pos)) allowedPositions.push(pos);
+
+      const defaultPts = defaultPointsForPos(ctx.prog, pos);
+      const ptsVal = existingEntry ? existingEntry.points : defaultPts;
+      const noteVal = existingEntry ? existingEntry.achievement_note || "" : "";
+      const selectedWho = existingEntry
+        ? (ctx.isTeam ? existingEntry.team_id : existingEntry.candidate_id)
+        : null;
+
+      const card = document.createElement("div");
+      card.className = `podium-slot-card ${pos <= 3 ? `pos-${pos}` : ""}`;
+      card.innerHTML = `
+        <div class="podium-slot-head">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="pos-badge ${pos <= 3 ? `pos-${pos}` : ""} rs-row-badge">${esc(positionLabelText(pos))}</span>
+            <select class="select rs-row-pos" aria-label="Position" style="width:auto;padding:5px 10px;font-size:12px;">
+              ${allowedPositions
+                .map((p) => `<option value="${p}" ${p === pos ? "selected" : ""}>${esc(positionLabelText(p))}</option>`)
+                .join("")}
+            </select>
+            <span class="text-muted rs-row-hint" style="font-size:11.5px;">Default: ${esc(defaultPts)} pts</span>
+          </div>
+          <button type="button" class="icon-btn danger rs-row-remove" title="Remove this position row">Remove</button>
+        </div>
+        <div class="podium-slot-grid">
+          <div class="field">
+            <label class="field-label">${ctx.isTeam ? "Team" : "Registered Candidate"}</label>
+            <select class="select rs-row-who" ${!ctx.isTeam && !ctx.registered.length ? "disabled" : ""}>
+              ${buildWhoOptionsHtml(ctx, selectedWho)}
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label">Points</label>
+            <input type="number" min="0" step="0.5" class="input rs-row-pts" value="${esc(ptsVal)}" />
+          </div>
+          <div class="field">
+            <label class="field-label">Note (optional)</label>
+            <input type="text" maxlength="160" class="input rs-row-note" value="${esc(noteVal)}" placeholder="e.g., Tie / Meet Record" />
+          </div>
+        </div>
+      `;
+
+      const posSelect = card.querySelector(".rs-row-pos");
+      const badgeEl = card.querySelector(".rs-row-badge");
+      const hintEl = card.querySelector(".rs-row-hint");
+      const ptsEl = card.querySelector(".rs-row-pts");
+
+      posSelect.addEventListener("change", () => {
+        const nextPos = Number(posSelect.value || 1);
+        const latestCtx = getProgrammeContext();
+        const nextDefault = latestCtx ? defaultPointsForPos(latestCtx.prog, nextPos) : 0;
+        card.className = `podium-slot-card ${nextPos <= 3 ? `pos-${nextPos}` : ""}`;
+        badgeEl.className = `pos-badge ${nextPos <= 3 ? `pos-${nextPos}` : ""} rs-row-badge`;
+        badgeEl.textContent = positionLabelText(nextPos);
+        hintEl.textContent = `Default: ${nextDefault} pts`;
+        ptsEl.value = String(nextDefault);
+      });
+
+      card.querySelector(".rs-row-remove").addEventListener("click", () => {
+        card.remove();
+      });
+
+      slotsWrap.appendChild(card);
+    }
+
+    function renderAddButtons(ctx) {
+      const maxPos = ctx.isMarathon ? 5 : 3;
+      const btns = [];
+      for (let p = 1; p <= maxPos; p += 1) {
+        const shortLbl = p === 1 ? "1st" : p === 2 ? "2nd" : p === 3 ? "3rd" : p === 4 ? "4th" : "5th";
+        const pts = defaultPointsForPos(ctx.prog, p);
+        btns.push(
+          `<button type="button" class="btn btn-ghost btn-sm rs-add-pos-btn" data-add-pos="${p}">+ Add ${shortLbl} (${esc(pts)} pts)</button>`
+        );
+      }
+      addBar.innerHTML = btns.join("");
+      addBar.querySelectorAll("[data-add-pos]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          appendResultRow(Number(btn.getAttribute("data-add-pos")), null);
+        });
+      });
+    }
+
+    function populateSlots(useExisting = false) {
+      const ctx = getProgrammeContext();
+      if (!ctx) return;
+      const { prog, isTeam, isMarathon, registered } = ctx;
 
       if (isTeam) {
-        banner.innerHTML = `<span class="tag tag-warning">Team Event (${esc(prog.category_name)}: ${esc(prog.points_1st)} / ${esc(prog.points_2nd)} / ${esc(prog.points_3rd)} pts) — No candidate registration required</span>`;
+        banner.innerHTML = `<span class="tag tag-warning">Team Event (${esc(prog.category_name)}: ${esc(prog.points_1st)} / ${esc(prog.points_2nd)} / ${esc(prog.points_3rd)} pts) — Add ties or remove any position freely</span>`;
         crudSubmit.disabled = false;
       } else if (registered.length) {
         const ptsText = isMarathon
           ? `${esc(prog.points_1st)} / ${esc(prog.points_2nd)} / ${esc(prog.points_3rd)} / ${esc(prog.points_4th ?? 2)} / ${esc(prog.points_5th ?? 1)} pts (1st–5th)`
           : `${esc(prog.points_1st)} / ${esc(prog.points_2nd)} / ${esc(prog.points_3rd)} pts`;
-        banner.innerHTML = `<span class="tag tag-accent">Individual Event (${ptsText}) — ${registered.length} registered candidate(s) available</span>`;
+        banner.innerHTML = `<span class="tag tag-accent">Individual Event (${ptsText}) — ${registered.length} registered candidate(s) · Add ties or remove any position freely</span>`;
         crudSubmit.disabled = false;
       } else {
         banner.innerHTML = `<span class="tag" style="border-color:rgba(240,39,52,0.45);background:rgba(240,39,52,0.12);color:#ff8a92;">No candidates registered for this programme yet. Register candidates under Manage Programmes → Participants (max ${esc(prog.max_per_team || 3)} per team).</span>`;
         crudSubmit.disabled = true;
       }
 
-      [1, 2, 3, 4, 5].forEach((pos) => {
-        const slotEl = document.querySelector(`.podium-slot-card[data-pos="${pos}"]`);
-        const showSlot = pos <= 3 || isMarathon;
-        if (slotEl) slotEl.style.display = showSlot ? "" : "none";
+      slotsWrap.innerHTML = "";
+      renderAddButtons(ctx);
 
-        const whoLbl = document.getElementById(`rs-who-lbl-${pos}`);
-        const whoSel = document.getElementById(`rs-who-${pos}`);
-        const ptsEl = document.getElementById(`rs-pts-${pos}`);
-        const noteEl = document.getElementById(`rs-note-${pos}`);
-        const hintEl = document.getElementById(`rs-slot-hint-${pos}`);
-        if (!showSlot) {
-          if (whoSel) whoSel.value = "";
-          return;
+      if (useExisting && existingEntries.length) {
+        existingEntries.forEach((entry) => appendResultRow(Number(entry.position), entry));
+      } else {
+        const baseCount = isMarathon ? 5 : 3;
+        for (let p = 1; p <= baseCount; p += 1) {
+          appendResultRow(p, null);
         }
-        const ex = useExisting ? existingByPos[pos] : null;
-        const defaultPts =
-          pos === 1
-            ? prog.points_1st
-            : pos === 2
-              ? prog.points_2nd
-              : pos === 3
-                ? prog.points_3rd
-                : pos === 4
-                  ? (prog.points_4th ?? 2)
-                  : (prog.points_5th ?? 1);
-
-        if (whoLbl) whoLbl.textContent = isTeam ? "Team" : "Registered Candidate";
-        if (hintEl) hintEl.textContent = `Default: ${defaultPts} pts`;
-        if (ptsEl) ptsEl.value = String(ex ? ex.points : defaultPts);
-        if (noteEl) noteEl.value = ex ? ex.achievement_note || "" : "";
-
-        if (isTeam) {
-          whoSel.disabled = false;
-          whoSel.innerHTML =
-            `<option value="">— Skip / Not selected —</option>` +
-            state.teams
-              .map(
-                (t) =>
-                  `<option value="${esc(t.id)}" ${
-                    ex && Number(ex.team_id) === Number(t.id) ? "selected" : ""
-                  }>${esc(t.name)} (${esc(t.short_code || "TEAM")})</option>`
-              )
-              .join("");
-        } else if (registered.length) {
-          whoSel.disabled = false;
-          whoSel.innerHTML =
-            `<option value="">— Skip / Not selected —</option>` +
-            registered
-              .map(
-                (c) =>
-                  `<option value="${esc(c.id)}" ${
-                    ex && Number(ex.candidate_id) === Number(c.id) ? "selected" : ""
-                  }>${esc(c.full_name)} (${esc(c.reg_no)} · ${esc(c.team_name)})</option>`
-              )
-              .join("");
-        } else {
-          whoSel.disabled = true;
-          whoSel.innerHTML = `<option value="">No registered candidates</option>`;
-        }
-      });
+      }
     }
 
     populateSlots(Boolean(existingGroup));

@@ -244,7 +244,7 @@ def get_grouped_results(
                 "all_published": True,
                 "entries": [],
                 "entry_type": item["entry_type"],
-                "podium": {"1": [], "2": [], "3": []},
+                "podium": {"1": [], "2": [], "3": [], "4": [], "5": []},
             }
         group = groups[pid]
         group["entries"].append(item)
@@ -252,7 +252,7 @@ def get_grouped_results(
             group["is_published"] = True
         else:
             group["all_published"] = False
-        if item["position"] in (1, 2, 3):
+        if item["position"] in (1, 2, 3, 4, 5):
             group["podium"][str(item["position"])].append(item)
         ts = item["published_at"] or item["updated_at"] or ""
         if ts > (group["latest_published_at"] or ""):
