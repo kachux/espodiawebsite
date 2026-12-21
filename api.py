@@ -193,7 +193,7 @@ def _get_captain_slaps_rows() -> list[dict]:
         """
         SELECT slug, display_name, team_name, image_path, slap_count, updated_at
         FROM captain_slaps
-        ORDER BY CASE slug WHEN 'nizam' THEN 1 WHEN 'shinas' THEN 2 WHEN 'nabhan' THEN 3 ELSE 4 END ASC
+        ORDER BY CASE slug WHEN 'nizam' THEN 1 WHEN 'nabhan' THEN 2 WHEN 'shinas' THEN 3 ELSE 4 END ASC
         """
     ).fetchall()
     return [dict(r) for r in rows]

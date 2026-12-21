@@ -14,6 +14,8 @@
   let hitSide = false;
   let combo = 0;
   let comboTimer = null;
+  let loopTimer = null;
+  let isLooping = false;
   let audioCtx = null;
 
   const words = ["SMACK!", "BONK!", "POW!", "WHACK!", "BAM!", "+1 SLAP!"];
@@ -109,7 +111,37 @@
     captains = data.captains || [];
   }
 
+  function stopSlapLoop() {
+    isLooping = false;
+    if (loopTimer) {
+      clearInterval(loopTimer);
+      loopTimer = null;
+    }
+    const target = document.getElementById("slap-target-btn");
+    target?.classList.remove("slap-looping");
+  }
+
+  function startSlapLoop() {
+    if (isLooping) return;
+    isLooping = true;
+    const target = document.getElementById("slap-target-btn");
+    target?.classList.add("slap-looping");
+    loopTimer = setInterval(() => {
+      if (!modal.classList.contains("open") || !activeSlug) {
+        stopSlapLoop();
+        return;
+      }
+      const btn = document.getElementById("slap-target-btn");
+      if (!btn) {
+        stopSlapLoop();
+        return;
+      }
+      spawnEffect(btn, 0, 0);
+    }, 480);
+  }
+
   function renderSelector() {
+    stopSlapLoop();
     activeSlug = null;
     bodyEl.innerHTML = `
       <p class="text-muted" style="margin:0 0 16px;text-align:center;font-size:13.5px;">
@@ -182,6 +214,7 @@
     document.getElementById("slap-back-btn")?.addEventListener("click", renderSelector);
     bodyEl.querySelectorAll("[data-switch-slug]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        stopSlapLoop();
         activeSlug = btn.getAttribute("data-switch-slug");
         combo = 0;
         renderArena();
@@ -226,6 +259,7 @@
 
     playPopSound();
     spawnEffect(target, e.clientX, e.clientY);
+    startSlapLoop();
 
     // Optimistic instant increment for snappy arcade feel
     cap.slap_count += 1;
@@ -274,6 +308,7 @@
   }
 
   function closeModal() {
+    stopSlapLoop();
     modal.classList.remove("open");
     document.body.style.overflow = "";
   }

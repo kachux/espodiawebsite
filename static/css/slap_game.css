@@ -111,7 +111,7 @@
 
 .slap-pick-img {
   width: 100%;
-  aspect-ratio: 1 / 1;
+  aspect-ratio: 4 / 5;
   object-fit: cover;
   object-position: top center;
   display: block;
@@ -169,8 +169,8 @@
 
 .slap-stage-btn {
   position: relative;
-  width: min(320px, 78vw);
-  aspect-ratio: 1 / 1;
+  width: min(300px, 76vw);
+  aspect-ratio: 4 / 5;
   border-radius: 20px;
   border: 2px solid #464445;
   padding: 0;
@@ -203,6 +203,11 @@
 
 .slap-stage-btn.hit-right img {
   animation: wobbleRight 0.28s ease;
+}
+
+.slap-stage-btn.slap-looping {
+  border-color: #f02734;
+  box-shadow: 0 0 28px rgba(240, 39, 52, 0.35), 0 18px 42px rgba(0, 0, 0, 0.7);
 }
 
 @keyframes wobbleLeft {

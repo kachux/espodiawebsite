@@ -39,9 +39,9 @@ DEFAULT_EVENT_SETTINGS = {
 }
 
 DEFAULT_CAPTAINS = [
-    ("nizam", "Nizam", "Gladiators", "/static/img/captains/nizam.jpg"),
-    ("shinas", "Shinas", "Dominators", "/static/img/captains/shinas.jpg"),
-    ("nabhan", "Nabhan", "Titans", "/static/img/captains/nabhan.jpg"),
+    ("nizam", "Nizam & Rashad", "Gladiators", "/static/img/captains/gladiators-captains.jpg"),
+    ("nabhan", "Nabhan & Anas", "Titans", "/static/img/captains/titans-captains.jpg"),
+    ("shinas", "Shinas & Farhan", "Dominators", "/static/img/captains/dominators-captains.jpg"),
 ]
 
 _INSERT_OR_IGNORE_RE = re.compile(r"^\s*INSERT\s+OR\s+IGNORE\s+INTO\s+", re.IGNORECASE)
@@ -427,8 +427,12 @@ def _seed_defaults(conn: Any) -> None:
     for slug, dname, tname, ipath in DEFAULT_CAPTAINS:
         conn.execute(
             """
-            INSERT OR IGNORE INTO captain_slaps (slug, display_name, team_name, image_path, slap_count, updated_at)
+            INSERT INTO captain_slaps (slug, display_name, team_name, image_path, slap_count, updated_at)
             VALUES (?, ?, ?, ?, 0, ?)
+            ON CONFLICT(slug) DO UPDATE SET
+                display_name = excluded.display_name,
+                team_name = excluded.team_name,
+                image_path = excluded.image_path
             """,
             (slug, dname, tname, ipath, now),
         )
