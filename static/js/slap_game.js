@@ -111,6 +111,10 @@
     captains = data.captains || [];
   }
 
+  function gifPathFor(imagePath) {
+    return String(imagePath || "").replace(/\.jpg(\?.*)?$/i, ".gif$1");
+  }
+
   function stopSlapLoop() {
     isLooping = false;
     if (loopTimer) {
@@ -119,6 +123,11 @@
     }
     const target = document.getElementById("slap-target-btn");
     target?.classList.remove("slap-looping");
+    const img = target?.querySelector("img");
+    const cap = captains.find((c) => c.slug === activeSlug);
+    if (img && cap && img.getAttribute("src") !== cap.image_path) {
+      img.setAttribute("src", cap.image_path);
+    }
   }
 
   function startSlapLoop() {
@@ -126,18 +135,11 @@
     isLooping = true;
     const target = document.getElementById("slap-target-btn");
     target?.classList.add("slap-looping");
-    loopTimer = setInterval(() => {
-      if (!modal.classList.contains("open") || !activeSlug) {
-        stopSlapLoop();
-        return;
-      }
-      const btn = document.getElementById("slap-target-btn");
-      if (!btn) {
-        stopSlapLoop();
-        return;
-      }
-      spawnEffect(btn, 0, 0);
-    }, 480);
+    const img = target?.querySelector("img");
+    const cap = captains.find((c) => c.slug === activeSlug);
+    if (img && cap) {
+      img.setAttribute("src", gifPathFor(cap.image_path));
+    }
   }
 
   function renderSelector() {
